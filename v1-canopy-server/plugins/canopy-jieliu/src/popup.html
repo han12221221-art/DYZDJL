@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>雨棚截流采集</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="head"><div class="brand">抖音截流</div><span id="phase" class="phase idle">未开始</span></header>
+    <section class="panel">
+      <p class="hint">评论实时上传到 雨棚工作台，由后台统一去重、保存和意向分析。</p>
+      <div class="actions"><button id="start" class="primary">开始采集</button><button id="stop" disabled>停止采集</button></div>
+      <p id="message" class="message">等待开始采集</p>
+      <p id="versionInfo" class="hint" hidden></p>
+    </section>
+    <section class="panel setting">
+      <label for="deviceMark">设备标记（后台监控识别本机）</label>
+      <input id="deviceMark" type="text" maxlength="100" placeholder="如：机房3号机，留空自动生成">
+      <label for="backendBaseUrl">雨棚工作台地址</label>
+      <input id="backendBaseUrl" type="url" value="https://workbench.invalid">
+      <label for="douyinJieliuToken">截流上传令牌</label>
+      <input id="douyinJieliuToken" type="password" autocomplete="off" placeholder="请在后台系统配置中设置">
+      <label for="commentAgeDays">评论时间范围</label>
+      <select id="commentAgeDays"><option value="1">1天内</option><option value="3">3天内</option><option value="7">1周内</option><option value="30">1月内</option><option value="90">3月内</option><option value="180">半年内</option><option value="365">1年内</option></select>
+      <label for="searchKeywords">搜索关键词（逗号分隔，按顺序采集）</label>
+      <textarea id="searchKeywords" rows="2" placeholder="多个关键词用逗号分隔">铝合金雨棚,铝合金窗棚,铝合金露台棚,庭院雨棚,阳台雨棚,入户门雨棚,别墅雨棚,铝合金车棚,L形直棚,R形弯弧雨棚,立柱款雨棚,吊拉款雨棚,横梁款雨棚,加强款雨棚,雨棚定制,雨棚安装,雨棚上门测量,雨棚尺寸怎么量,雨棚设计方案,雨棚报价,雨棚多少钱一平方,雨棚面积怎么算,雨棚转角怎么做,雨棚立柱怎么选,雨棚板材厚度,雨棚排水水槽,雨棚漏水维修,雨棚更换板材,雨棚安装费用,雨棚质保范围</textarea><button id="syncKeywords" type="button">同步工作台关键词</button><p class="hint">最多60词。暂停后同步，下次启动生效；服务类词用于发现需求，具体服务范围需人工确认。</p>
+      <label for="sortOrder">筛选排序</label>
+      <select id="sortOrder"><option value="综合排序">综合排序</option><option value="最新发布" selected>最新发布</option><option value="最多点赞">最多点赞</option><option value="随机">随机</option></select>
+      <label for="publishTime">发布时间</label>
+      <select id="publishTime"><option value="不限" selected>不限</option><option value="一天内">一天内</option><option value="一周内">一周内</option><option value="半年内">半年内</option><option value="随机">随机</option></select>
+      <label for="searchScope">搜索范围</label>
+      <select id="searchScope"><option value="不限" selected>不限</option><option value="还未看过">还未看过</option><option value="随机">随机</option></select>
+      <label for="intentThreshold">意向分析阈值（分，含该分）</label>
+      <input id="intentThreshold" type="number" min="0" max="100" step="1" value="80">
+      <label for="peerLikeThreshold">同行判定获赞阈值（获赞低于该值判同行）</label>
+      <input id="peerLikeThreshold" type="number" min="1" max="1000000" step="1" value="100">
+      <label class="check-row" for="autoLoop"><input id="autoLoop" type="checkbox"><span>自动循环采集</span></label>
+      <div class="loop-grid">
+        <label for="workStartHour">每日开始时间（点）</label><input id="workStartHour" type="number" min="0" max="23" step="1" value="8">
+        <label for="workEndHour">每日结束时间（点）</label><input id="workEndHour" type="number" min="1" max="24" step="1" value="24">
+        <label for="workBatchMin">每轮作品数下限</label><input id="workBatchMin" type="number" min="10" max="30" step="1" value="10">
+        <label for="workBatchMax">每轮作品数上限</label><input id="workBatchMax" type="number" min="10" max="30" step="1" value="30">
+        <label for="loopIntervalMinMinutes">间隔下限（分钟）</label><input id="loopIntervalMinMinutes" type="number" min="60" max="120" step="1" value="60">
+        <label for="loopIntervalMaxMinutes">间隔上限（分钟）</label><input id="loopIntervalMaxMinutes" type="number" min="60" max="120" step="1" value="120">
+        <label for="stayProbLow">停留3-15秒概率(%)</label><input id="stayProbLow" type="number" min="0" max="100" step="1" value="70">
+        <label for="stayProbMid">停留16-35秒概率(%)</label><input id="stayProbMid" type="number" min="0" max="100" step="1" value="20">
+      </div>
+      <small>按“搜索关键词”顺序依次采集并应用“筛选排序”，完整轮次结束后后台自动分析新增评论。</small>
+    </section>
+    <section class="panel stats" aria-label="采集进度">
+      <div><span>已发现作品</span><strong id="discoveredWorkCount">0</strong></div>
+      <div><span>已处理作品</span><strong id="processedWorkCount">0</strong></div>
+      <div><span>后台新增评论</span><strong id="commentCount">0</strong></div>
+      <div><span>后台判重评论</span><strong id="duplicateCommentCount">0</strong></div>
+      <div><span>跳过广告作品</span><strong id="adSkippedCount">0</strong></div>
+      <div><span>跳过无新评论</span><strong id="unchangedSkipCount">0</strong></div>
+    </section>
+    <section class="panel current"><span>当前作品</span><strong id="currentWorkTitle">暂无</strong><small id="errorCount">失败作品：0 · 上传失败：0</small></section>
+    <section class="panel analysis-panel">
+      <div class="section-title"><strong>后台意向分析</strong><span id="analysisPhase" class="subtle">未分析</span></div>
+      <p class="hint">插件不再保存评论和用户历史，人工判断请进入 雨棚工作台“截流管理”。</p>
+      <div class="analysis-stats"><span>后台已接收 <strong id="receivedCommentCount">0</strong></span><span>无效评论 <strong id="invalidCommentCount">0</strong></span><span>本任务已分析 <strong id="analyzedCommentCount">0</strong></span><span>意向客户 <strong id="intentUserCount">0</strong></span></div>
+      <p id="peerCheckInfo" class="hint">同行分析：已完成 0 · 判同行 0 · 正常 0 · 跳过 0</p>
+      <button id="retryAnalysis" class="retry-button" type="button" hidden>重新分析失败评论</button>
+    </section>
+    <section class="panel pending-panel">
+      <div class="section-title"><strong>待人工判断用户</strong><span id="pendingUserCount" class="subtle">0</span></div>
+      <p class="hint">仅显示本次任务分析达到阈值、且尚未标记已私信的用户。人工状态请在 雨棚工作台修改。</p>
+      <div id="pendingUsers" class="pending-users"><p class="empty-text">暂无待人工判断用户</p></div>
+    </section>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

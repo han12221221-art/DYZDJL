@@ -1,0 +1,37 @@
+{
+  "products": [
+    {
+      "name": "窗棚",
+      "installation": "根据现场条件另行核对",
+      "source": "公开演示"
+    },
+    {
+      "name": "露台棚",
+      "installation": "根据现场条件另行核对",
+      "source": "公开演示"
+    },
+    {
+      "name": "车棚",
+      "installation": "根据现场条件另行核对",
+      "source": "公开演示"
+    }
+  ],
+  "knowledge": [
+    {
+      "id": "demo-requirements",
+      "title": "首次沟通清单",
+      "category": "需求与测量",
+      "content": "先记录用途、所在城市和大致尺寸，再由负责人员确认测量安排。",
+      "source": "公开演示",
+      "approved": false,
+      "sourceStatus": "待审核"
+    }
+  ],
+  "sourceVersions": [
+    {
+      "name": "雨棚示例资料",
+      "version": "1",
+      "features": "用于演示，请以审核后的实际业务资料为准。"
+    }
+  ]
+}

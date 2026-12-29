@@ -1,0 +1,178 @@
+/* Shared frame for the two live operations workspaces. */
+body[data-operations-page]{background:#f4f7fa;color:#20394a;font-family:"Microsoft YaHei","Segoe UI",sans-serif;font-size:14px}
+body[data-operations-page]>aside{width:210px;padding:26px 15px 18px;background:#162f3f;color:#a8bdca;z-index:20}
+body[data-operations-page]>aside .brand{font-size:20px;gap:11px;flex-shrink:0}
+body[data-operations-page]>aside .brand small{font-size:10px;letter-spacing:1px;color:#8eb2c2;margin-top:4px}
+body[data-operations-page]>aside .mark{width:39px;height:39px;min-width:39px;border-radius:9px;background:#108592;color:#fff;font-size:24px}
+body[data-operations-page]>aside>.nav-label{display:none}
+body[data-operations-page]>aside nav{display:block;margin:24px 0 20px}
+body[data-operations-page] .ops-nav-group{font-size:10px;letter-spacing:1.3px;color:#73a1b7;margin:23px 12px 9px}
+body[data-operations-page]>aside nav a{font-size:12.5px;padding:10px 12px;gap:12px;margin:3px 0;border:0;border-radius:6px;min-height:39px;position:relative;line-height:1.5}
+body[data-operations-page]>aside nav a.active{background:#244e60;color:#fff;padding-left:12px}
+body[data-operations-page]>aside nav a.active:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;background:#55c4c0;border-radius:2px}
+body[data-operations-page]>aside nav a:hover{background:#244452}
+body[data-operations-page]>aside .nav-icon{width:18px;height:18px;min-width:18px;display:flex;align-items:center;color:#89a6b6}
+body[data-operations-page]>aside nav a.active .nav-icon{color:#d5f2f1}
+body[data-operations-page]>aside .nav-icon svg{width:18px;height:18px;display:block}
+body[data-operations-page]>aside .sidebar-bottom{padding:16px 12px 0;border-color:#2d4757;flex-shrink:0}
+body[data-operations-page]>aside .sidebar-bottom .version{font-size:10px;letter-spacing:1px;line-height:1.7}
+body[data-operations-page]>aside .sidebar-bottom p{font-size:12px;line-height:1.8;margin:8px 0;color:#95afbf}
+body[data-operations-page]>aside .sidebar-bottom small{font-size:10px;color:#6d95aa}
+body[data-operations-page]>.shell{margin-left:210px;min-width:0}
+body[data-operations-page]>.shell>header{height:66px;padding:0 32px;font-size:12px;border-bottom:1px solid #e3eaf0}
+body[data-operations-page]>.shell>header .header-right{gap:14px}
+body[data-operations-page]>.shell>header .avatar{font-size:11px;padding:8px 9px;background:#edf3f7;color:#506e82}
+body[data-operations-page]>.shell>header .pill{font-size:10px;background:#eef5f6;color:#4f7b86}
+body[data-operations-page] #main{max-width:1650px;padding:27px 32px 28px;min-height:calc(100vh - 122px)}
+body[data-operations-page] #main .page-head{margin-bottom:20px;gap:16px}
+body[data-operations-page] #main .page-head h1{font-size:28px;line-height:1.4;letter-spacing:-.4px;margin:0 0 5px}
+body[data-operations-page] #main .page-head>.muted,body[data-operations-page] #main .page-head p{font-size:12px;color:#8193a2;line-height:1.75}
+body[data-operations-page]>.shell>footer{border:0;padding:12px 32px 22px;font-size:10px;gap:16px;color:#8b9dab}
+@media(max-width:1200px){body[data-operations-page]>aside{width:190px;padding-left:12px;padding-right:12px}body[data-operations-page]>.shell{margin-left:190px}body[data-operations-page] #main{padding:24px}body[data-operations-page]>.shell>header{padding:0 24px}}
+@media(max-width:760px){body[data-operations-page]>aside{position:static;width:auto;padding:16px 18px 8px;overflow:visible}body[data-operations-page]>aside .brand{font-size:18px}body[data-operations-page]>aside .brand small,body[data-operations-page]>aside .sidebar-bottom,body[data-operations-page] .ops-nav-group{display:none}body[data-operations-page]>aside nav{display:flex;overflow-x:auto;gap:5px;margin:13px 0 0;padding-bottom:6px;max-width:100%}body[data-operations-page]>aside nav a{flex-shrink:0;min-height:38px;padding:9px 12px!important;font-size:12px}body[data-operations-page]>aside .nav-icon{display:none}body[data-operations-page]>.shell{margin-left:0}body[data-operations-page]>.shell>header{height:52px;padding:0 18px;font-size:11px}body[data-operations-page]>.shell>header .pill{display:none}body[data-operations-page] #main{padding:22px 16px;min-height:calc(100vh - 213px)}body[data-operations-page] #main .page-head h1{font-size:24px}body[data-operations-page]>.shell>footer{padding:12px 18px 20px;flex-wrap:wrap}}
+
+/* Conversation-based sales script training. */
+#agent-training{color:#253f50;min-width:0}
+#agent-training *,#agent-training *:before,#agent-training *:after{box-sizing:border-box}
+#agent-training [hidden]{display:none!important}
+#agent-training .at-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 22px}
+#agent-training .at-heading h1{font-size:28px;margin:5px 0 7px;letter-spacing:-.4px;color:#183b4b}
+#agent-training .at-heading p{font-size:13px;color:#8294a1;line-height:1.8;margin:0}
+#agent-training .at-eyebrow{font-size:10px;letter-spacing:1.3px;color:#638b9a}
+#agent-training .at-tabs{display:flex;gap:25px;border-bottom:1px solid #e1e9ee;margin-bottom:20px}
+#agent-training .at-tabs button{background:transparent;border:0;border-radius:0;color:#79909e;padding:13px 2px 15px;font-size:14px;font-weight:600;border-bottom:2px solid transparent}
+#agent-training .at-tabs button.selected{color:#0e8186;border-color:#0e9696}
+#agent-training .at-panel{background:#fff;border:1px solid #e2eaf0;border-radius:9px;min-width:0;overflow:hidden;margin-bottom:18px;box-shadow:0 2px 5px #233b4a02}
+#agent-training .at-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:19px 20px;border-bottom:1px solid #edf1f4}
+#agent-training .at-panel-head h2{font-size:15px;color:#274859;margin:0 0 5px}
+#agent-training .at-panel-head p{font-size:11px;color:#8799a5;margin:0;line-height:1.8;overflow-wrap:anywhere}
+#agent-training .at-panel-head .link{font-size:12px;white-space:normal;text-align:right;flex:none}
+#agent-training .at-badge{display:inline-flex;padding:4px 7px;border-radius:5px;font-size:11px;background:#edf4f7;color:#6a8999;line-height:1.5;white-space:nowrap}
+#agent-training .at-badge.good{background:#e8f7f1;color:#26816c}
+#agent-training .at-badge.warn{background:#fff2e5;color:#ac7237}
+#agent-training .at-summary{display:flex;flex-wrap:wrap;gap:12px 26px;font-size:12px;padding:3px 0 17px;color:#78909c}
+#agent-training .at-summary i{display:inline-block;width:6px;height:6px;background:#3ca68e;border-radius:50%;margin-right:7px}
+#agent-training .at-summary b{color:#36576a;margin-left:5px}
+#agent-training .at-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:20px;align-items:start}
+#agent-training .at-editor-stack{min-width:0}
+#agent-training label{display:grid;gap:7px;font-size:12px;color:#577285;min-width:0}
+#agent-training input,#agent-training select,#agent-training textarea{width:100%;min-width:0;border:1px solid #dfe8ee;border-radius:6px;padding:10px 11px;background:#fff;color:#385264;font-size:13px;line-height:1.6;font-family:inherit;box-shadow:none}
+#agent-training input:focus,#agent-training select:focus,#agent-training textarea:focus{outline:2px solid #bce5e1;outline-offset:1px;border-color:#7dbbb8}
+#agent-training input[readonly]{background:#f5f8fa;color:#7e919d;font-size:11px}
+#agent-training textarea{resize:vertical;max-width:100%}
+#agent-training input[type=checkbox]{width:16px;height:16px;accent-color:#0d9090}
+#agent-training button{font-family:inherit}
+#agent-training .primary{background:#137e85;border:1px solid #137e85;color:white;border-radius:6px;padding:10px 14px;font-size:12px;line-height:1.5;cursor:pointer}
+#agent-training .secondary{display:inline-block;background:#fff;border:1px solid #dce6ec;color:#5e7c8f;border-radius:6px;padding:9px 13px;font-size:12px;text-decoration:none;line-height:1.5;cursor:pointer}
+#agent-training button:disabled{opacity:.48;cursor:not-allowed}
+#agent-training .link{border:0;background:transparent;color:#188b92;font-size:12px;padding:3px;cursor:pointer}
+#agent-training .at-model-form{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.7fr) minmax(0,1fr);gap:16px;padding:18px 20px 10px}
+#agent-training .at-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;grid-column:1/-1}
+#agent-training .at-note{color:#8798a3;font-size:11px;line-height:1.9;overflow-wrap:anywhere}
+#agent-training .at-panel>.at-note{padding:0 20px 15px;margin:0}
+#agent-training .at-chat-settings{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:17px 20px 10px}
+#agent-training .at-mode-note{margin:0;padding:0 20px 14px;color:#899ba6;font-size:11px;line-height:1.9}
+#agent-training .at-messages{background:#f7fafb;min-height:280px;max-height:530px;overflow-y:auto;padding:18px 20px;border-block:1px solid #edf2f5;scrollbar-width:thin}
+#agent-training .at-message{border:1px solid #e5edf1;background:#fff;border-radius:7px;padding:12px 14px;margin:0 20px 14px 0;overflow-wrap:anywhere}
+#agent-training .at-message.user{margin-left:20px;margin-right:0;background:#eaf5f3;border-color:#d9ebe6}
+#agent-training .at-message>div{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#6b8a98}
+#agent-training .at-message time{font-size:10px;color:#8da1ab}
+#agent-training .at-message p{margin:8px 0 0;font-size:13px;line-height:1.9;white-space:pre-wrap;color:#415c6d}
+#agent-training .at-shortcuts{display:flex;gap:7px;flex-wrap:wrap;padding:14px 20px 0}
+#agent-training .at-shortcuts button{padding:5px 8px;background:#f4f8fa;border:1px solid #e3edf1;color:#64899a;border-radius:5px;font-size:11px;cursor:pointer}
+#agent-training #at-instruction{padding:13px 20px 17px}
+#agent-training .at-sr{font-size:12px}
+#agent-training .at-composer-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+#agent-training .at-composer-foot span{font-size:10px;color:#93a2ab}
+#agent-training #at-profile{padding:17px 20px 20px}
+#agent-training #at-profile>div>label{margin-bottom:14px}
+#agent-training .at-field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:15px}
+#agent-training .at-checkbox{display:flex;align-items:center;gap:8px;padding-top:22px}
+#agent-training fieldset{min-width:0;margin:0;border:1px solid #e5edf1;border-radius:7px;padding:12px}
+#agent-training legend{font-size:11px;color:#8499a5;padding:0 7px}
+#agent-training .at-order-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#agent-training .at-order-grid label{font-size:10px}
+#agent-training .at-order-grid select{font-size:12px;padding:7px}
+#agent-training .at-empty{padding:30px 15px;text-align:center;color:#96a6af;font-size:12px;line-height:1.9}
+#agent-training .at-empty strong{color:#63808f;font-size:14px}
+#agent-training .at-empty p{max-width:380px;margin:10px auto}
+#agent-training .at-draft-picker{padding:16px 20px}
+#agent-training .at-version-list{padding:0 20px;max-height:280px;overflow-y:auto}
+#agent-training .at-version-list>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf2f5;font-size:12px}
+#agent-training .at-version-list small{display:block;font-size:10px;color:#8fa1ac;line-height:1.8;overflow-wrap:anywhere}
+#agent-training .at-version-list b{color:#527488}
+#agent-training .at-rollback-label{margin:16px 20px 20px}
+#agent-training .at-preview-status{margin:17px 20px 0;border-radius:5px;padding:10px 13px;background:#fff6e8;color:#a77a37;font-size:12px}
+#agent-training .at-preview-status.good{background:#edf8f3;color:#468e79}
+#agent-training .at-samples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 20px}
+#agent-training .at-samples article{padding:15px;border:1px solid #e5edf1;border-radius:7px;min-width:0;overflow-wrap:anywhere}
+#agent-training .at-samples article>div{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px}
+#agent-training .at-sample-input{font-size:12px;color:#91a0a9;line-height:1.8;margin:13px 0 10px}
+#agent-training .at-samples blockquote{margin:0;padding:12px;background:#f4f8fa;border:0;border-radius:5px;color:#4f7182;font-size:13px;line-height:1.9;white-space:pre-wrap}
+#agent-training .at-samples details{font-size:11px;color:#8196a2;margin-top:12px}
+#agent-training .at-publish{display:flex;align-items:end;gap:12px;padding:0 20px 16px}
+#agent-training .at-publish label{flex:1}
+#agent-training .at-publish button{white-space:nowrap}
+#agent-training .at-alert,#agent-training .at-notice{padding:12px 15px;border:1px solid #f0dcc7;border-radius:7px;background:#fff6eb;color:#ac7440;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+#agent-training .at-notice{background:#edf8f4;border-color:#d6eae2;color:#408974}
+#agent-training .at-auth{padding:24px;max-width:780px}
+#agent-training .at-auth h2{font-size:16px;margin-top:0}
+#agent-training .at-auth p{font-size:12px;color:#8b9eaa}
+#agent-training .at-auth form{display:flex;align-items:end;gap:12px;margin-top:20px}
+#agent-training .at-auth label{flex:1}
+@media(max-width:1150px){#agent-training .at-layout{grid-template-columns:1fr}#agent-training .at-messages{max-height:440px}#agent-training .at-model-form{grid-template-columns:1fr 1fr}#agent-training .at-model-form>label:first-child{grid-column:1/-1}}
+@media(max-width:650px){#agent-training .at-heading{align-items:start;flex-direction:column;gap:12px}#agent-training .at-heading h1{font-size:24px}#agent-training .at-heading p{font-size:12px}#agent-training .at-tabs{gap:22px}#agent-training .at-tabs button{font-size:13px}#agent-training .at-panel-head{padding:16px;flex-wrap:wrap}#agent-training .at-panel-head p{font-size:10px}#agent-training .at-model-form{grid-template-columns:1fr;padding:16px}#agent-training .at-model-form>label:first-child{grid-column:auto}#agent-training .at-chat-settings{padding:16px;grid-template-columns:1fr}#agent-training .at-mode-note{padding-inline:16px}#agent-training .at-messages{padding:15px;min-height:250px}#agent-training .at-message{margin-right:7px}#agent-training .at-message.user{margin-left:7px}#agent-training .at-message>div{flex-wrap:wrap;gap:3px}#agent-training .at-message p{font-size:12px}#agent-training .at-shortcuts{padding-inline:16px}#agent-training #at-instruction,#agent-training #at-profile{padding:14px 16px}#agent-training .at-composer-foot{align-items:end}#agent-training .at-composer-foot span{max-width:145px;line-height:1.7}#agent-training .at-field-grid{grid-template-columns:1fr}#agent-training .at-checkbox{padding-top:0}#agent-training .at-samples{grid-template-columns:1fr;padding:16px}#agent-training .at-publish{display:grid;padding:0 16px 16px}#agent-training .at-publish button{justify-self:start}#agent-training .at-auth{padding:20px}#agent-training .at-auth form{flex-direction:column;align-items:stretch}#agent-training .at-summary{gap:9px 17px}#agent-training .at-order-grid{gap:10px}#agent-training .at-order-grid select{padding:7px 4px;font-size:11px}#agent-training .at-version-list{padding-inline:16px}#agent-training .at-draft-picker{padding:16px}#agent-training .at-rollback-label{margin-inline:16px}}
+/* Sales practice: isolated role-play and administrator-reviewed learning. */
+#agent-training .sp-flow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#486171;font-size:12px;margin:0 0 22px;padding:12px 16px;background:#edf5f3;border:1px solid #d4e5df;border-radius:9px}
+#agent-training .sp-flow i{font-style:normal;color:#8ba59a}#agent-training .sp-flow span{white-space:nowrap}
+#agent-training .sp-simulation{color:#596d7b;font-size:12px;line-height:1.7;margin:0 0 16px}
+#agent-training .sp-model{margin-bottom:18px;border:1px solid #dce5e8;border-radius:10px;background:#fff}#agent-training .sp-model>summary{cursor:pointer;padding:14px 18px;font-size:13px;font-weight:650;color:#17364a}#agent-training .sp-model>summary span{font-weight:400;color:#6c7f8b;margin-left:12px;font-size:12px}#agent-training .sp-model>.at-panel{margin:0;border:0;border-top:1px solid #e9eef1;border-radius:0 0 10px 10px}
+#agent-training .sp-history{display:flex;align-items:end;gap:12px;margin-bottom:20px}#agent-training .sp-history label{flex:1;margin:0;max-width:600px}#agent-training .sp-history button{white-space:nowrap;margin-bottom:0}
+#agent-training .sp-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}#agent-training .sp-sidebar{display:grid;gap:18px}#agent-training .sp-sidebar h2{margin:0 0 10px}#agent-training .sp-sidebar form{display:grid;gap:13px}#agent-training .sp-sidebar form label{margin:0}#agent-training .sp-scenario-brief{font-size:12px;color:#6b7c88;line-height:1.7;margin:-5px 0 0;min-height:38px}
+#agent-training .sp-chat{padding-bottom:20px}#agent-training .sp-transcript{height:400px;overflow:auto;overscroll-behavior:contain;padding:14px 4px 16px;display:flex;flex-direction:column;gap:17px;border-top:1px solid #e6ecef;border-bottom:1px solid #e6ecef;margin-bottom:18px;scrollbar-gutter:stable}
+#agent-training .sp-message{max-width:86%;align-self:flex-start;background:#f1f5f8;border:1px solid #e4eaee;border-radius:2px 12px 12px 12px;padding:12px 15px;min-width:150px;scroll-margin-top:100px}#agent-training .sp-message.sales{align-self:flex-end;background:#edf7f3;border-color:#d2e9df;border-radius:12px 2px 12px 12px}#agent-training .sp-message>div{display:flex;align-items:center;gap:14px;justify-content:space-between;font-size:11px;color:#446477}#agent-training .sp-message b{font-weight:650}#agent-training .sp-message time{font-size:10px;color:#7b8e99}#agent-training .sp-message p{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.85;color:#243c4b}#agent-training .sp-message:target{outline:2px solid #438b76;outline-offset:3px}
+#agent-training #sp-message label{margin:0}#agent-training #sp-message textarea{resize:vertical;min-height:88px}#agent-training .sp-session-actions{display:flex;align-items:center;gap:16px;border-top:1px solid #e7edf0;margin-top:18px;padding-top:16px}#agent-training .sp-guidance{background:#f4f8fa}#agent-training .sp-guidance h3{font-size:17px;margin:10px 0}#agent-training .sp-guidance p{font-size:13px;line-height:1.85;color:#607582}#agent-training .sp-guidance a{font-size:12px}
+#agent-training .sp-kicker{font-size:11px;letter-spacing:.08em;color:#4c7b6e}#agent-training .sp-review-summary{display:flex;justify-content:space-between;align-items:start;gap:20px;background:linear-gradient(110deg,#f3f9f7,#fff)}#agent-training .sp-review-summary h2{font-size:23px;margin:9px 0 12px}#agent-training .sp-review-summary p{line-height:1.85;max-width:900px;color:#506674}#agent-training .sp-review-summary .at-badge{white-space:nowrap}
+#agent-training .sp-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}#agent-training .sp-scores .at-panel{margin:0}#agent-training .sp-scores section>div{display:flex;align-items:center;justify-content:space-between;gap:12px}#agent-training .sp-scores h3{margin:0;font-size:14px}#agent-training .sp-scores b{font-size:25px;color:#276b58;font-weight:650}#agent-training .sp-scores small{font-size:12px;color:#8a9aa2;font-weight:400}#agent-training .sp-scores p{font-size:12px;line-height:1.8;color:#617480}
+#agent-training .sp-review-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px;align-items:start}#agent-training .sp-finding{border-top:1px solid #e8edef;margin-top:18px;padding-top:18px}#agent-training .sp-finding h3{font-size:14px;margin:0 0 11px}#agent-training .sp-finding p{font-size:13px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;color:#506775}
+#agent-training .sp-evidence{display:block!important;width:100%;text-align:left;white-space:normal!important;padding:9px 11px!important;background:#f7f9fa!important;border:0!important;border-left:2px solid #a9c7b9!important;border-radius:0!important;margin:10px 0;color:#4e6471!important;font-size:12px;line-height:1.8;overflow-wrap:anywhere}#agent-training .sp-evidence span{display:block;color:#81938e;font-size:10px;margin-bottom:4px}#agent-training .sp-evidence q{quotes:none}
+#agent-training .sp-candidate{border:1px solid #dce8e1;background:#fbfdfc;border-radius:9px;padding:16px;margin:16px 0}#agent-training .sp-candidate .at-checkbox{font-weight:650;color:#315b4e}#agent-training .sp-candidate textarea{resize:vertical}#agent-training .sp-method-note{font-size:12px;line-height:1.75;color:#63796f;white-space:pre-wrap;overflow-wrap:anywhere}#agent-training .sp-confirm{line-height:1.8;align-items:flex-start;margin:20px 0!important;font-size:12px!important;font-weight:400!important}#agent-training .sp-confirm input{margin-top:4px}#agent-training .sp-review-empty{padding:42px;line-height:1.8}#agent-training .sp-review-empty p{color:#6b7f8b}
+@media(min-width:1600px){#agent-training .sp-layout{grid-template-columns:minmax(0,1fr) 340px}#agent-training .sp-transcript{height:460px}}
+@media(max-width:1100px){#agent-training .sp-layout{grid-template-columns:minmax(0,1fr) 270px}#agent-training .sp-review-layout{grid-template-columns:1fr}#agent-training .sp-scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){#agent-training .sp-layout{grid-template-columns:1fr}#agent-training .sp-sidebar{grid-row:1;grid-template-columns:1fr}#agent-training .sp-guidance{display:none}#agent-training .sp-sidebar form{grid-template-columns:repeat(2,minmax(0,1fr))}#agent-training .sp-sidebar form label:first-child,#agent-training .sp-sidebar form .sp-scenario-brief,#agent-training .sp-sidebar form button{grid-column:1/-1}#agent-training .sp-history{align-items:stretch;flex-direction:column}#agent-training .sp-history label{max-width:none}#agent-training .sp-scores{grid-template-columns:1fr}#agent-training .sp-flow{gap:7px;font-size:11px}#agent-training .sp-message{max-width:94%}#agent-training .sp-transcript{height:360px}#agent-training .sp-review-summary{flex-direction:column}#agent-training .sp-session-actions{align-items:stretch;flex-direction:column}}
+#agent-training .sp-sidebar{position:static;inset:auto;width:auto;height:auto;padding:0;border:0;background:transparent;overflow:visible;z-index:auto}
+#agent-training .sp-sidebar{color:#274859}
+#agent-training .sp-sidebar>.at-panel{padding:20px;margin:0}
+#agent-training .sp-sidebar>.at-panel>.at-note{padding:0;margin:0 0 16px}
+#agent-training .sp-sidebar h2,#agent-training .sp-sidebar h3{color:#274859}
+#agent-training .sp-sidebar a{color:#28786b}
+#agent-training .sp-chat>.sp-transcript{margin:0 20px 18px}
+#agent-training #sp-message{padding:0 20px}
+#agent-training .sp-chat>.sp-session-actions{margin:18px 20px 0}
+#agent-training .sp-review-summary{padding:22px}
+#agent-training .sp-scores>.at-panel{padding:18px}
+#agent-training .sp-review-layout>.at-panel{padding:22px}
+#agent-training .sp-adoption>.at-panel-head{margin:-22px -22px 18px}
+#agent-training .sp-review-links{display:flex;align-items:center;gap:18px;font-size:12px;margin:0 0 18px}
+@media(max-width:800px){#agent-training .sp-sidebar>.at-panel{padding:16px}#agent-training .sp-chat>.sp-transcript{margin-left:16px;margin-right:16px}#agent-training #sp-message{padding:0 16px}#agent-training .sp-review-layout>.at-panel{padding:16px}#agent-training .sp-adoption>.at-panel-head{margin:-16px -16px 16px}}
+#agent-training #sp-adopt{display:grid;gap:14px;align-content:start}
+#agent-training .sp-candidate{display:grid;gap:10px;align-content:start;margin:0}
+#agent-training .sp-candidate label,#agent-training .sp-candidate .sp-method-note,#agent-training .sp-candidate .sp-evidence{margin:0}
+#agent-training .sp-candidate label{font-size:12px;gap:6px}
+#agent-training .sp-candidate textarea{min-height:80px}
+#agent-training .sp-confirm{margin:8px 0!important}
+#agent-training .sp-method-review{margin-top:20px}
+#agent-training .sp-method-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:18px 20px}
+#agent-training .sp-method-list article{border:1px solid #e1e9e6;border-radius:8px;padding:15px;background:#fbfdfc;min-width:0}
+#agent-training .sp-method-list article>div{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+#agent-training .sp-method-list h3{font-size:13px;line-height:1.7;margin:0;color:#315b4d;overflow-wrap:anywhere}
+#agent-training .sp-method-list .at-badge{flex-shrink:0}
+#agent-training .sp-method-list p{font-size:12px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;color:#62776d;margin:12px 0 16px}
+#agent-training .sp-method-list button{font-size:12px}
+@media(max-width:1000px){#agent-training .sp-method-list{grid-template-columns:1fr}}
+/* Keep review suggestions together, without a tall one-sided candidate column. */
+#agent-training .sp-review-layout{grid-template-columns:1fr}
+#agent-training #sp-adopt{grid-template-columns:repeat(3,minmax(0,1fr))}
+#agent-training #sp-adopt>.sp-confirm,#agent-training #sp-adopt>.at-note,#agent-training #sp-adopt>button{grid-column:1/-1}
+#agent-training #sp-adopt>button{justify-self:end;min-width:240px}
+@media(max-width:1000px){#agent-training #sp-adopt{grid-template-columns:1fr}#agent-training #sp-adopt>button{justify-self:stretch;min-width:0}}

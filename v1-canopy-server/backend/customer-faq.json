@@ -1,0 +1,26 @@
+{
+  "version": "demo-1",
+  "sourceManifest": [],
+  "reviewScope": {},
+  "docs": [
+    {
+      "id": "demo-quote",
+      "title": "为什么需要核实现场条件",
+      "questions": [
+        "露台雨棚怎么报价？"
+      ],
+      "topics": [
+        "price"
+      ],
+      "answer": "报价需要结合尺寸、材料和安装条件，请先提供大致长宽。",
+      "content": "报价需要结合尺寸、材料和安装条件，请先提供大致长宽。",
+      "approved": false,
+      "reviewStatus": "待审核",
+      "enabled": true,
+      "revision": 1,
+      "source": "公开演示",
+      "sourceEvidence": [],
+      "reviewNote": "由使用者按实际服务内容修订后审核。"
+    }
+  ]
+}

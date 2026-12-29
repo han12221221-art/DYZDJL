@@ -1,0 +1,14 @@
+{
+  "name": "dyzdjl-canopy-server",
+  "version": "4.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node backend/server.cjs",
+    "build": "node build-agent-plugin.cjs",
+    "build:dir": "node build-agent-plugin.cjs --dir",
+    "test": "node build-agent-plugin.cjs --dir && node --test \"check-*.cjs\""
+  }
+}

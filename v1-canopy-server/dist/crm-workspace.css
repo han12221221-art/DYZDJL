@@ -1,0 +1,157 @@
+#crm-workspace{color:#233747;font-size:14px;--crm-line:#e5ebef;--crm-muted:#778994;--crm-teal:#087f87}
+#crm-workspace *{box-sizing:border-box}
+#crm-workspace button,#crm-workspace a,#crm-workspace input,#crm-workspace select,#crm-workspace textarea{font:inherit}
+#crm-workspace [hidden]{display:none!important}
+#crm-workspace h1{font-size:27px;line-height:1.35;margin:0 0 7px;letter-spacing:0}
+#crm-workspace h2{font-size:17px;line-height:1.45;margin:0}
+#crm-workspace h3{font-size:15px;line-height:1.5;margin:0}
+#crm-workspace p{line-height:1.7}
+#crm-workspace a{color:var(--crm-teal)}
+#crm-workspace svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#crm-workspace .crm-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:0 0 20px}
+#crm-workspace .crm-heading p{font-size:13px;color:var(--crm-muted);margin:0}
+#crm-workspace .crm-page-message{padding:12px 15px;margin:0 0 17px;border:1px solid #efd6d9;border-radius:6px;background:#fff3f4;color:#a45761;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+#crm-workspace .crm-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+#crm-workspace .crm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 13px;border:1px solid #dce4e9;border-radius:6px;background:#fff;color:#455d6e;font-size:13px;line-height:1.5;text-decoration:none;white-space:nowrap;font-weight:500}
+#crm-workspace .crm-btn:hover{background:#f5f9fa;border-color:#b7ced1}
+#crm-workspace .crm-btn.crm-primary{background:var(--crm-teal);border-color:var(--crm-teal);color:#fff}
+#crm-workspace .crm-btn.crm-primary:hover{background:#076d75}
+#crm-workspace button:disabled{opacity:.5;cursor:wait}
+#crm-workspace .crm-text-button{border:0;padding:4px 0;color:var(--crm-teal);background:transparent;font-size:13px;line-height:1.5;text-align:left}
+#crm-workspace .crm-muted{font-size:12px;color:var(--crm-muted)}
+#crm-workspace .crm-statusline{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid var(--crm-line);padding:11px 15px;border-radius:7px;margin-bottom:18px;color:#6c8190;font-size:12px;line-height:1.6}
+#crm-workspace .crm-statusline>a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#crm-workspace .crm-status-tail{margin-left:auto;color:#82949e}
+#crm-workspace .crm-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#9eabb2;margin-right:7px;vertical-align:1px}
+#crm-workspace .crm-dot-live{background:#348b70}
+#crm-workspace .crm-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:21px}
+#crm-workspace .crm-metric{background:#fff;border:1px solid var(--crm-line);border-radius:8px;padding:16px 19px;position:relative;min-height:114px}
+#crm-workspace .crm-metric>span{font-size:13px;color:#6e818f;display:block;padding-right:31px}
+#crm-workspace .crm-metric strong{display:block;font-size:30px;font-weight:650;line-height:1.4;letter-spacing:.3px;font-variant-numeric:tabular-nums;margin:3px 0}
+#crm-workspace .crm-metric small{font-size:12px;line-height:1.6;color:#8a99a3}
+#crm-workspace .crm-metric-icon{position:absolute;right:17px;top:15px;background:#f0f7f7;border-radius:7px;width:31px;height:31px;display:grid;place-items:center;color:#6b999e}
+#crm-workspace .crm-emphasis strong{color:var(--crm-teal)}
+#crm-workspace .crm-tabs{display:flex;align-items:flex-start;gap:26px;overflow-x:auto;border-bottom:1px solid #dfe6eb;margin-bottom:20px;min-height:42px}
+#crm-workspace .crm-tabs button{position:relative;white-space:nowrap;background:none;border:0;padding:0 0 13px;font-size:14px;line-height:1.7;color:#768894}
+#crm-workspace .crm-tabs button.active{font-weight:600;color:var(--crm-teal)}
+#crm-workspace .crm-tabs button.active:after{content:'';position:absolute;height:3px;bottom:0;left:0;right:0;background:var(--crm-teal);border-radius:3px}
+#crm-workspace .crm-tabs button>span{margin-left:7px;font-size:12px;border-radius:4px;background:#e7eff1;color:#597f86;padding:2px 6px;font-weight:400}
+#crm-workspace .crm-panel{padding:0;margin:0 0 19px;border:1px solid var(--crm-line);background:#fff;border-radius:8px;min-width:0;overflow:hidden}
+#crm-workspace .crm-panel-head{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 20px 16px;margin:0}
+#crm-workspace .crm-panel-head p{font-size:12px;color:var(--crm-muted);margin:5px 0 0}
+#crm-workspace .crm-split{display:grid;grid-template-columns:minmax(0,1fr) 337px;gap:18px;align-items:start}
+#crm-workspace .crm-filters{display:flex;align-items:center;gap:10px;padding:0 18px 17px;flex-wrap:wrap}
+#crm-workspace .crm-search{flex:1;min-width:180px;display:flex;align-items:center;position:relative}
+#crm-workspace .crm-search svg{position:absolute;left:11px;color:#90a1ac;width:15px;height:15px;pointer-events:none}
+#crm-workspace .crm-search input{width:100%;padding-left:33px}
+#crm-workspace input,#crm-workspace textarea,#crm-workspace select{border:1px solid #dfe6eb;border-radius:5px;background:#fff;color:#344e5e;padding:9px 11px;min-width:0;font-size:13px;line-height:1.5}
+#crm-workspace input::placeholder,#crm-workspace textarea::placeholder{color:#96a4ad}
+#crm-workspace textarea{display:block;width:100%;resize:vertical}
+#crm-workspace select{max-width:100%}
+#crm-workspace .crm-table-wrap{width:100%;overflow-x:auto}
+#crm-workspace table{width:100%;border-collapse:collapse;font-size:13px}
+#crm-workspace th{text-align:left;background:#f8fafb;color:#85949e;font-weight:500;font-size:12px;white-space:nowrap}
+#crm-workspace th,#crm-workspace td{padding:15px 15px;border-bottom:1px solid #edf1f4;vertical-align:middle}
+#crm-workspace tr.crm-selected td{background:#f2f9f9}
+#crm-workspace .crm-person{display:flex;align-items:center;gap:9px;min-width:115px}
+#crm-workspace .crm-person strong{font-weight:500;font-size:13px}
+#crm-workspace .crm-person small{display:block;font-size:12px;color:#85949e;margin-top:3px}
+#crm-workspace .crm-avatar{width:32px;height:32px;border-radius:9px;background:#e8f3f1;color:#498579;display:grid;place-items:center;flex:none;font-size:13px}
+#crm-workspace .crm-copy{max-width:380px;min-width:145px;line-height:1.7;overflow-wrap:anywhere}
+#crm-workspace .crm-lead-table th:last-child,#crm-workspace .crm-lead-table td:last-child{width:76px;min-width:76px;white-space:nowrap}
+#crm-workspace .crm-lead-table .crm-text-button{white-space:nowrap}
+#crm-workspace .crm-person>div{min-width:0;overflow-wrap:anywhere}
+#crm-workspace .crm-row-sub{display:block;color:#8a9aa4;font-size:12px;line-height:1.6;margin-top:4px;overflow-wrap:anywhere}
+#crm-workspace .crm-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+#crm-workspace .crm-tag{display:inline-flex;align-items:center;max-width:100%;border-radius:4px;padding:4px 7px;background:#f0f4f6;color:#70828e;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#crm-workspace .crm-tag-good{background:#e8f4f2;color:#2d8079}
+#crm-workspace .crm-tag-warn{background:#fff4df;color:#9b6e25}
+#crm-workspace .crm-score{color:#158387;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+#crm-workspace .crm-score small{font-size:12px;font-weight:400;color:#93a0aa}
+#crm-workspace .crm-score-low{color:#8799a2}
+#crm-workspace .crm-table-foot{padding:14px 18px;color:#8b9ba5;font-size:12px;line-height:1.7}
+#crm-workspace .crm-detail-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px;border-bottom:1px solid #edf1f4}
+#crm-workspace .crm-detail-head h3{margin-top:3px}
+#crm-workspace .crm-eyebrow{font-size:12px;color:#8a9ca7}
+#crm-workspace .crm-detail-section{padding:17px 18px;border-bottom:1px solid #edf1f4}
+#crm-workspace .crm-detail-label{font-size:12px;color:#82949e;margin-bottom:10px}
+#crm-workspace .crm-quote{background:#f7f9fb;border-radius:6px;padding:12px;margin:0;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+#crm-workspace .crm-quote small{display:block;margin-top:8px;font-size:12px;line-height:1.7;color:#8b9ba5}
+#crm-workspace .crm-note{font-size:12px;color:#889aa5;line-height:1.8;margin:10px 0 0;overflow-wrap:anywhere}
+#crm-workspace .crm-score-overview{display:flex;align-items:center;gap:15px;margin-bottom:20px}
+#crm-workspace .crm-score-overview p{font-size:12px;color:#83959f;margin:4px 0 0}
+#crm-workspace .crm-score-ring{width:65px;height:65px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative}
+#crm-workspace .crm-score-ring:before{content:'';position:absolute;inset:5px;border-radius:50%;background:#fff}
+#crm-workspace .crm-score-ring b{position:relative;color:var(--crm-teal);font-size:22px}
+#crm-workspace .crm-dimension{margin-bottom:13px}
+#crm-workspace .crm-dimension>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#647d8c}
+#crm-workspace .crm-dimension b{font-weight:500;font-variant-numeric:tabular-nums}
+#crm-workspace .crm-dimension p{font-size:12px;line-height:1.7;margin:4px 0 0;overflow-wrap:anywhere;color:#8b9ba4}
+#crm-workspace .crm-rule-note{margin-top:10px}
+#crm-workspace .crm-source-details summary{color:#6b8594}
+#crm-workspace .crm-source-details .crm-quote{margin-top:11px}
+#crm-workspace .crm-bar{height:5px;background:#edf2f4;border-radius:5px;overflow:hidden;margin-top:6px}
+#crm-workspace .crm-bar i{height:100%;display:block;border-radius:5px;background:#65b8b2}
+#crm-workspace .crm-tip{background:#eff7f6;color:#51817e;border:1px solid #e0efec;padding:12px;border-radius:5px;font-size:12px;line-height:1.8;margin:13px 0 0;overflow-wrap:anywhere}
+#crm-workspace .crm-tip-neutral{background:#f6f8fa;border-color:#e8eef1;color:#7b8e9b}
+#crm-workspace .crm-detail-actions{display:flex;flex-wrap:wrap;gap:9px;padding:17px 18px}
+#crm-workspace .crm-detail-actions>.crm-text-button{flex-basis:100%;font-size:12px}
+#crm-workspace .crm-field{display:grid;gap:9px;font-size:13px;line-height:1.6;margin:15px 0 0}
+#crm-workspace .crm-field:first-child{margin-top:0}
+#crm-workspace .crm-field>input,#crm-workspace .crm-field>select{width:100%}
+#crm-workspace .crm-empty{padding:40px 22px;text-align:center;color:#81959f;font-size:14px;line-height:1.7}
+#crm-workspace .crm-empty strong{font-weight:500}
+#crm-workspace .crm-empty p{font-size:12px;margin:9px 0 0;color:#91a0a9}
+#crm-workspace .crm-footnote{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:12px;color:#91a0aa;line-height:1.8;margin:9px 0 0}
+#crm-workspace .crm-settings-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:18px;align-items:start}
+#crm-workspace .crm-settings-section{padding:21px;border-bottom:1px solid #edf1f4}
+#crm-workspace .crm-settings-section>p{font-size:13px;color:#84949f;margin:7px 0 16px}
+#crm-workspace .crm-settings-section .crm-chips{margin:14px 0}
+#crm-workspace form{display:block;margin:0}
+#crm-workspace .crm-settings-actions{padding:17px 21px;display:flex;gap:15px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:12px;color:#8496a0}
+#crm-workspace .crm-advanced{margin-top:17px;padding:14px;background:#f7fafb;border:1px solid #e9eff2;border-radius:5px}
+#crm-workspace summary{cursor:pointer;line-height:1.7;font-size:13px;color:#587785}
+#crm-workspace .crm-record{padding:15px 20px;border-top:1px solid #edf1f4;overflow-wrap:anywhere}
+#crm-workspace .crm-record strong{font-weight:500;font-size:13px}
+#crm-workspace .crm-record p{font-size:13px;color:#79909c;margin:5px 0}
+#crm-workspace .crm-record small{display:block;font-size:12px;color:#8d9ca6;line-height:1.6;margin-top:6px}
+#crm-workspace .crm-record details{margin:10px 0}
+#crm-workspace .crm-record pre{font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f9fb;border-radius:5px;padding:12px}
+#crm-workspace .crm-info-list{margin:0;padding:0 22px 20px 39px;color:#78909e;font-size:13px;line-height:1.8}
+#crm-workspace .crm-info-list li{margin-bottom:11px}
+#crm-workspace .crm-id{font-size:12px;color:#7d939f;overflow-wrap:anywhere}
+#crm-workspace .crm-score-settings{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 19px 18px;padding:14px;background:#f7fafb;border-radius:6px}
+#crm-workspace .crm-score-settings label{display:grid;gap:6px;font-size:12px;color:#718896}
+#crm-workspace .crm-score-settings input{width:132px}
+#crm-workspace .crm-score-settings p{flex-basis:100%;font-size:12px;line-height:1.7;color:#879aa5;margin:0}
+#crm-workspace .crm-legacy-notice{margin:0 0 16px}
+#crm-workspace .crm-legacy-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+#crm-workspace .crm-legacy-card{margin:0 20px;padding:20px 0;border-top:1px solid #edf1f4;overflow-wrap:anywhere}
+#crm-workspace .crm-legacy-card>.crm-panel-head{padding:0 0 15px}
+#crm-workspace .crm-legacy-card>p{font-size:13px}
+#crm-workspace .crm-legacy-card .crm-actions{margin:13px 0}
+#crm-workspace .crm-legacy-card details{margin-top:14px}
+#crm-workspace .crm-message{padding:12px;margin:10px 0;background:#f5f8fa;border-radius:5px;font-size:13px}
+#crm-workspace .crm-message strong,#crm-workspace .crm-message small{font-size:12px;color:#80939f}
+#crm-workspace .crm-message p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#crm-workspace .crm-auth{padding:21px}
+#crm-workspace .crm-auth form{display:flex;align-items:end;gap:15px;max-width:630px}
+#crm-workspace .crm-auth label{display:grid;flex:1;gap:8px;font-size:13px}
+#crm-workspace .crm-auth p{margin:10px 0 0;font-size:12px;color:#8295a0}
+@media(min-width:1051px){#crm-workspace .crm-detail{max-height:calc(100vh - 120px);overflow-y:auto;scrollbar-width:thin}}
+@media(max-width:1260px){#crm-workspace .crm-split{grid-template-columns:minmax(0,1fr) 310px}#crm-workspace .crm-heading{flex-wrap:wrap}#crm-workspace .crm-metrics{gap:10px}#crm-workspace .crm-metric{padding:15px}#crm-workspace .crm-status-tail{margin-left:0}#crm-workspace .crm-lead-table{min-width:620px}}
+@media(max-width:1050px){#crm-workspace .crm-split{grid-template-columns:1fr}#crm-workspace .crm-detail{display:block}#crm-workspace .crm-settings-grid{grid-template-columns:1fr}#crm-workspace .crm-score-overview{max-width:460px}#crm-workspace .crm-dimensions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 25px}}
+@media(max-width:650px){#crm-workspace h1{font-size:24px}#crm-workspace .crm-heading{gap:14px}#crm-workspace .crm-heading .crm-actions{gap:7px}#crm-workspace .crm-btn{font-size:12px;padding:8px 10px}#crm-workspace .crm-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#crm-workspace .crm-metric{min-height:112px;padding:13px}#crm-workspace .crm-metric-icon{width:24px;height:24px;right:10px;top:12px}#crm-workspace .crm-metric strong{font-size:28px}#crm-workspace .crm-metric small{font-size:12px}#crm-workspace .crm-tabs{gap:20px}#crm-workspace .crm-tabs button{font-size:13px}#crm-workspace .crm-panel-head{padding:17px 15px;flex-wrap:wrap}#crm-workspace .crm-filters{padding:0 14px 14px}#crm-workspace .crm-filters .crm-search{flex-basis:100%}#crm-workspace .crm-filters select{flex:1}#crm-workspace table{min-width:580px}#crm-workspace .crm-statusline{gap:6px 15px}#crm-workspace .crm-status-tail{flex-basis:100%}#crm-workspace .crm-dimensions{grid-template-columns:1fr}#crm-workspace .crm-auth form{align-items:stretch;flex-direction:column}#crm-workspace .crm-score-settings{margin-left:14px;margin-right:14px}#crm-workspace .crm-footnote{font-size:12px}}
+
+/* Profile qualification is separate from comment intent scoring. */
+#crm-workspace .crm-qualification-badge{display:inline-flex;border-radius:5px;padding:4px 7px;font-size:11px;line-height:1.5;white-space:nowrap;background:#fff6e4;color:#9b731d;border:1px solid #f3e5c3}
+#crm-workspace .crm-qualification-badge.normal{background:#eaf7f2;color:#218466;border-color:#d2eee2}
+#crm-workspace .crm-qualification-badge.blocked{background:#fff0eb;color:#b45b3d;border-color:#f6dfd6}
+#crm-workspace .crm-qualification-cell{min-width:145px;max-width:210px}
+#crm-workspace .crm-qualification-cell .crm-row-sub{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+#crm-workspace .crm-qualification-detail>p{line-height:1.8;font-size:13px;overflow-wrap:anywhere}
+#crm-workspace .crm-qualification-detail .crm-detail-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#crm-workspace .crm-qualification-evidence{list-style:none;padding:0;margin:12px 0}
+#crm-workspace .crm-qualification-evidence li{padding:10px 11px;margin:7px 0;background:#f5f8fa;border:1px solid #e7edf1;border-radius:6px;font-size:12px;overflow-wrap:anywhere}
+#crm-workspace .crm-qualification-evidence p{margin:5px 0;line-height:1.7;white-space:pre-wrap}
+#crm-workspace .crm-qualification-evidence small{color:#80919c}
