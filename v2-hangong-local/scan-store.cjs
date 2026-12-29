@@ -5,7 +5,7 @@ const canonical=value=>{try{const u=new URL(value);return u.protocol==='https:'&
 function createScanStore(core){
  const key=url=>'videoScan:'+createHash('sha256').update(url).digest('hex');
  const sourceKind=source=>/^(案例|日常|技术|本地)(?:：|$)/.test(String(source||''))?'keyword':'seed';
- const useful=url=>core.db.prepare("SELECT count(*) n FROM leads WHERE video_url=? AND status IN ('待触达','合作候选','已发首信','人工接管')").get(url).n;
+ const useful=url=>core.db.prepare("SELECT count(*) n FROM lead_visibility WHERE video_url=? AND effective_status IN ('待触达','合作候选','已发首信','人工接管')").get(url).n;
 const policy=()=>JSON.stringify(["comment-score-v2",core.settings().mechanicalLexicon,core.settings().civilLexicon,core.settings().commentScoringRules,core.settings().outsideSichuanZero,core.settings().minScore,core.settings().videoDays,core.settings().commentDays,core.settings().service]);
  const recheckDays=kind=>kind==='keyword'?core.settings().keywordRecheckDays:core.settings().seedRecheckDays;
  function history(){const settings=core.settings();return core.db.prepare("SELECT value FROM kv WHERE key LIKE 'videoScan:%'").all().map(x=>JSON.parse(x.value)).map(x=>({...x,useful:useful(x.url),nextCheckAt:x.workflow==='处理中'?null:new Date(Date.parse(x.lastAt)+(sourceKind(x.source)==='keyword'?settings.keywordRecheckDays:settings.seedRecheckDays)*86400000).toISOString()})).sort((a,b)=>b.lastAt.localeCompare(a.lastAt)).slice(0,200);}
@@ -38,7 +38,10 @@ const policy=()=>JSON.stringify(["comment-score-v2",core.settings().mechanicalLe
   if(sameVisit&&(prior.workflow==='处理完成'||workflow===prior.workflow))return prior;
   const source=String(input.source||prior.source||'').slice(0,500),lastAt=new Date().toISOString();
   const row={url,source,title:String(input.title||prior.title||'').slice(0,500),published:parseDate(input.published)||prior.published||'',status:['已采集','部分采集','超期','待核实','失败','不相关'].includes(input.status)?input.status:'失败',reason:String(input.reason||'').slice(0,500),found:num(input.found),created:num(input.created),visits:(prior.visits||0)+(sameVisit?0:1),totalCreated:(prior.totalCreated||0)+(sameVisit?0:num(input.created)),lastAt,lastBySource:{...prior.lastBySource,[sourceKind(source)]:lastAt},policy:policy()};
-  if(workflow)Object.assign(row,{visitId,workflow,firstMessagesDone:num(input.firstMessagesDone)});
+  if(workflow){
+    Object.assign(row,{visitId,workflow,rounds:num(input.rounds),expanded:num(input.expanded),switched:num(input.switched),skipped:num(input.skipped)});
+    if(input.resultVersion===41)Object.assign(row,{resultVersion:41,firstMessagesDone:num(input.firstMessagesDone),firstMessagesUnknown:num(input.firstMessagesUnknown)});
+  }
   core.putKv(key(url),row);core.event('videoScan',`${row.status} 新增${row.created} ${row.reason} ${url}`);return row;
  }
  function check(meta){const gate=timeFilter({comment_date:parseDate(meta.published)},core.settings().videoDays);if(gate.pass){const relevant=require('./video-relevance.cjs').relevance(meta.title);if(!relevant.pass)return {...relevant,published:parseDate(meta.published)};}return {...gate,published:parseDate(meta.published),reason:gate.reason?.replace('评论','视频')};}

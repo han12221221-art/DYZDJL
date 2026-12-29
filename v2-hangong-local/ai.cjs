@@ -29,7 +29,7 @@ async function call(core, system, user) {
 }
 
 function queueByScore(core, lead, settings) {
-  if (!settings.autoOutreach || !settings.firstMessage) return;
+  if (!settings.autoOutreach || !settings.firstMessage || !['待触达','合作候选'].includes(lead.status)) return;
   const protectedProfile = core.db.prepare("SELECT 1 FROM leads WHERE account=? AND profile_url=? AND status IN ('人工接管','待人工核对','已发首信') LIMIT 1").get(lead.account,lead.profile_url);
   if (protectedProfile) return;
   const history = core.db.prepare("SELECT t.kind,t.status,t.reason FROM tasks t JOIN leads l ON l.id=t.lead_id WHERE l.account=? AND l.profile_url=? AND t.kind IN ('关注','首信')").all(lead.account,lead.profile_url);
@@ -41,7 +41,7 @@ function queueByScore(core, lead, settings) {
 async function classify(core, leadId) {
   const lead=core.rowLead(leadId);
   if (!lead) throw Error('线索不存在');
-  if (['已发首信','人工接管','待人工核对'].includes(lead.status)) return lead;
+  if (core.handedOff(lead)||['已发首信','人工接管','待人工核对','首信未执行','首信未核实','关注未执行','关注未核实'].includes(lead.status)) return lead;
   const s=core.settings();
   const scored=require('./comment-score.cjs').scoreComment(lead,s.commentScoringRules,new Date(),s);
   const {timeFilter}=require('./comment-time.cjs');
@@ -61,7 +61,7 @@ async function classify(core, leadId) {
     } else {
       if (knownType) core.putKv('leadType:'+lead.id,knownType);
       core.updateLead(lead.id,knownType==='潜在合作同行'?'合作候选':'待触达',scored.score,eligibleReason);
-      queueByScore(core,lead,s);
+      queueByScore(core,core.rowLead(lead.id),s);
     }
     core.db.exec('COMMIT');
   } catch (error) {core.db.exec('ROLLBACK');throw error;}
@@ -108,7 +108,8 @@ async function planReply(core, leadId) {
   const lead = core.rowLead(leadId), s=core.settings();
   if (!lead) throw Error('线索不存在');
   const rows = core.messages(leadId);
-  const sent = rows.filter(x=>x.role==='assistant').length;
+  const sent = core.aiReplyCount(leadId);
+  if(core.handedOff?.(lead))return {handoff:true,reason:'客户已转人工'};
   if (!s.autoReply || sent >= 15) return { handoff:true, reason:s.autoReply?'AI 已回复15轮，已达上限':'自动回复已关闭' };
   if (!s.service || !s.approvedFacts) return { handoff:true, reason:'缺少已确认的服务资料' };
   const recent=rows.slice(-8).map(x=>({角色:x.role,内容:x.text}));

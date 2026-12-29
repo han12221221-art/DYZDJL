@@ -23,6 +23,14 @@ document.getElementById('restoreChat').onclick=async()=>{
     status.textContent=result?.restored?'会话已打开，正在监听客户回复':result?.error||'会话恢复失败';
   }catch(error){status.textContent=error.message;}
 };
+async function showWatches(){
+  try{
+    const report=await chrome.runtime.sendMessage({type:'watchCounts'});
+    document.getElementById('watchStatus').textContent=report?.ok?
+      `正在监听 ${report.watches} 个会话，另有 ${report.unwatched} 个保存的会话未检测到监听。可在高级工具逐个恢复。`:'暂时无法核实监听状态';
+  }catch{}
+}
+void showWatches();setInterval(showWatches,5000);
 let stopped=false;
 function showKeywords(words){selected.textContent=words?.length?`本轮分组抽查：${words.join('、')}`:'本轮尚未抽取关键词';}
 function showPause(paused){

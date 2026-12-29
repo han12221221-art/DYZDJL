@@ -7,7 +7,7 @@ const vm=require('node:vm');
 
 test('插件停止状态持久化，停止后不领取任务且发送预检被阻止',async()=>{
   const values={token:'test-token',stopped:false,stopEpoch:0};
-  let handler,requests=0;
+  let handler,requests=0,beats=0;
   const chrome={
     storage:{local:{
       async get(keys){const list=Array.isArray(keys)?keys:[keys];return Object.fromEntries(list.map(key=>[key,values[key]]));},
@@ -18,7 +18,7 @@ test('插件停止状态持久化，停止后不领取任务且发送预检被�
     tabs:{onRemoved:{addListener(){}}}
   };
   const context=vm.createContext({chrome,importScripts(){},EngineeringKeywords:{sample:()=>[]},URL,AbortSignal,fetch:async url=>{
-    requests++;
+    if(url.endsWith('/api/extension/heartbeat'))beats++;else requests++;
     return {ok:true,json:async()=>url.endsWith('/api/extension/lease')?{task:null}:url.endsWith('/api/extension/check')?{ready:true}:{account:'抖音号',keywords:'',seedUrls:'',autoOutreach:false,autoReply:false}};
   }});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../extension/worker.js'),'utf8'),context);
@@ -27,7 +27,7 @@ test('插件停止状态持久化，停止后不领取任务且发送预检被�
   assert.equal(stopped.stopped,true);
   assert.equal(values.stopEpoch,1);
   assert.equal((await send({type:'poll'})).stopped,true);
-  assert.equal(requests,0);
+  assert.equal(requests,0);assert.equal(beats,1);
   const check=await send({type:'preflight',id:'task',epoch:0});
   assert.equal(check.ready,false);
   assert.equal(requests,0);
@@ -50,7 +50,7 @@ test('关注任务完成后关闭自建标签页，AI回复复用已有会话标
  assert.equal((await vm.runInContext('execute',context)({...base,kind:'AI回复1'},0)).status,'已完成');
  assert.equal(actions.created,1);assert.equal(actions.sent,1);assert.deepEqual(actions.removed,[10]);
 });
-test('连续首信只保留一个扩展管理的聊天标签页',async()=>{
+test('连续首信保留多个不同客户的已确认会话',async()=>{
  const values={token:'test-token',stopped:false,stopEpoch:0};
  const actions={created:[],removed:[],sent:0};let nextId=10;const tabs=new Map();
  const chrome={storage:{local:{async get(keys){const list=Array.isArray(keys)?keys:[keys];return Object.fromEntries(list.map(k=>[k,values[k]]));},async set(x){Object.assign(values,x);},async remove(key){delete values[key];}}},runtime:{onMessage:{addListener(){}},onInstalled:{addListener(){}},onStartup:{addListener(){}}},alarms:{onAlarm:{addListener(){}}},tabs:{async create({url}){const tab={id:nextId++,windowId:1,url,status:'complete'};tabs.set(tab.id,tab);actions.created.push(tab.id);return tab;},async get(id){const tab=tabs.get(id);if(!tab)throw Error('No tab with id: '+id);return tab;},async query({windowId}){return [...tabs.values()].filter(tab=>tab.windowId===windowId);},async remove(id){actions.removed.push(id);tabs.delete(id);},async sendMessage(id,m){if(m.type==='profileIp')return {ok:true,allowed:true,province:'四川'};if(m.type==='prepare')return {ok:true,before:0,baseline:[]};if(m.type==='verifySent'){actions.sent++;return {ok:true};}return {ok:true};},onRemoved:{addListener(){}}}};
@@ -60,9 +60,9 @@ test('连续首信只保留一个扩展管理的聊天标签页',async()=>{
  const execute=vm.runInContext('execute',context);
  const base={id:'task',lead_id:'lead',profile_url:'https://www.douyin.com/user/test',account:'抖音号',name:'测试用户',text:'你好'};
  assert.equal((await execute({...base,kind:'首信'},0)).status,'已完成');
- const first=actions.created[0];assert.equal(values.managedChatTab.id,first);
+ const first=actions.created[0];assert.equal(values.managedChats[0].id,first);
  assert.equal((await execute({...base,id:'task2',lead_id:'lead2',profile_url:'https://www.douyin.com/user/test2',name:'测试用户2',kind:'首信'},0)).status,'已完成');
- assert.equal(actions.created.length,2);assert.deepEqual(actions.removed,[first]);assert.equal(values.managedChatTab.id,actions.created[1]);assert.equal(actions.sent,2);
+ assert.equal(actions.created.length,2);assert.deepEqual(actions.removed,[]);assert.deepEqual(Array.from(values.managedChats,x=>x.id),actions.created);assert.equal(actions.sent,2);
 });
 test('临时标签是窗口最后一个标签时不关闭整个浏览器窗口',async()=>{
  let siblings=1,removed=0;

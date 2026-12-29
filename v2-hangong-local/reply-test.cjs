@@ -9,7 +9,7 @@ async function replyTest(core,input){
  const count=history.filter(m=>m.role==='assistant').length;
  if(count>=15)return {handoff:true,reason:'模拟AI已回复15轮，请开始新测试',round:count,model:MODEL};
  // A narrow adapter shares production reply rules without access to real conversations/tasks.
- const adapter={settings:()=>({...core.settings(),autoReply:true}),rowLead:()=>({id:'simulation'}),messages:()=>[...history,{role:'customer',text:question}],secret:key=>core.secret(key),event:(type,detail)=>core.event('replyTestUsage',detail)};
+ const adapter={aiReplyCount:()=>count,settings:()=>({...core.settings(),autoReply:true}),rowLead:()=>({id:'simulation'}),messages:()=>[...history,{role:'customer',text:question}],secret:key=>core.secret(key),event:(type,detail)=>core.event('replyTestUsage',detail)};
  const answer=await planReply(adapter,'simulation');
  const round=count+(answer.handoff?0:1);
  return {...answer,round,model:MODEL,notice:!answer.handoff&&round===3?'模拟第3轮提醒：正式运行时会提醒韩工。':!answer.handoff&&round===15?'模拟已达15轮，后续转人工。':''};

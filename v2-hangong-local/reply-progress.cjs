@@ -1,6 +1,7 @@
 'use strict';
 async function afterReply(core,leadId,notify){
-  const sent=core.messages(leadId).filter(x=>x.role==='assistant').length;
+  if(core.handedOff(core.rowLead(leadId)))return;
+  const sent=core.aiReplyCount(leadId);
   const threshold=sent>=15?15:sent>=3?3:0;
   if(!threshold)return;
   const key=`replyNotice:${leadId}:${threshold}`;

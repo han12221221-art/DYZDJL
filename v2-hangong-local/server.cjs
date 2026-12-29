@@ -2,22 +2,17 @@
 const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
-const {randomBytes,timingSafeEqual}=require('node:crypto');
+const {timingSafeEqual}=require('node:crypto');
 const {createCore}=require('./core.cjs');
 const ai=require('./ai.cjs');
 const {createClassificationQueue}=require('./classification-queue.cjs');
 
 const root=__dirname, directory=path.join(root,'data');
 fs.mkdirSync(directory,{recursive:true,mode:0o700});
-const credPath=path.join(directory,'credentials.json');
-if (!fs.existsSync(credPath)) {
-  const fresh={admin:randomBytes(32).toString('hex'),extension:randomBytes(32).toString('hex')};
-  fs.writeFileSync(credPath,JSON.stringify(fresh,null,2),{mode:0o600,flag:'wx'});
-}
-const credentials=JSON.parse(fs.readFileSync(credPath,'utf8'));
-if (![credentials.admin,credentials.extension].every(v=>typeof v==='string' && v.length>=24) ||
-    credentials.admin===credentials.extension) throw Error('本机凭据缺失或强度不足，请使用独立的公开版数据目录。');
+const credentials=require('./local-credentials.cjs').loadCredentials(directory);
 const core=createCore(directory);
+const runtime=require('./runtime-status.cjs').runtimeStatus(core);
+const {version}=require('./package.json');
 const scanStore=require('./scan-store.cjs').createScanStore(core);
 const classificationQueue=createClassificationQueue(id=>ai.classify(core,id),(id,error)=>core.event('aiError',`${id}: ${error.message}`),{concurrency:3});
 const enqueuePending=()=>{for(const row of core.db.prepare("SELECT id FROM leads WHERE status='待分析' ORDER BY created_at").all())classificationQueue.add(row.id);};
@@ -51,26 +46,25 @@ async function notify(leadId,reason,{handoff=true}={}){
 }
 async function route(req,res,pathname,role){
   const method=req.method;
+  if(method==='POST'&&pathname==='/api/extension/heartbeat'&&role==='extension')return respond(res,200,runtime.receive(await body(req)));
   if(method==='GET'&&pathname==='/api/scans'&&role==='admin')return respond(res,200,scanStore.history());
   if(method==='POST'&&pathname==='/api/scan/plan'&&role)return respond(res,200,scanStore.plan((await body(req)).candidates));
   if(method==='POST'&&pathname==='/api/scan/video-progress'&&role){
     const input=await body(req),url=require('./scan-store.cjs').canonical(input.url);
     if(!url)throw Error('视频链接无效');
-    // Release stale external-result holds before reporting progress. This
-    // lets the scanner continue after the five-minute automatic confirmation
-    // window without requiring a dashboard visit.
+    // A closed review no longer blocks the video, but does not count as a receipt.
     core.autoCompleteExpiredReviews();
     const since=input.since===undefined?'':String(input.since);
     if(since&&(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(since)||!Number.isFinite(Date.parse(since))))throw Error('开始时间无效');
     const leads=core.db.prepare("SELECT id,status FROM leads WHERE video_url=?").all(url);
-    const tasks=core.db.prepare("SELECT t.status,t.kind,t.updated_at,COUNT(*) n FROM tasks t JOIN leads l ON l.id=t.lead_id WHERE l.video_url=? AND (t.status IN ('待执行','执行中','待核对','失败') OR t.updated_at>=?) AND t.kind IN ('关注','首信') GROUP BY t.status,t.kind,t.updated_at").all(url,since);
+    const tasks=core.db.prepare("SELECT t.status,t.kind,t.delivery,t.updated_at,COUNT(*) n FROM task_results t JOIN leads l ON l.id=t.lead_id WHERE l.video_url=? AND (t.status IN ('待执行','执行中','待核对','失败') OR t.updated_at>=?) AND t.kind IN ('关注','首信') GROUP BY t.status,t.kind,t.delivery,t.updated_at").all(url,since);
     const taskCount=status=>tasks.filter(x=>x.status===status).reduce((sum,x)=>sum+x.n,0);
     const reviewRows=tasks.filter(x=>x.status==='待核对'||x.status==='失败');
-    return respond(res,200,{workflowVersion:2,videoHistoryVersion:1,firstMessagesDone:tasks.filter(x=>x.kind==='首信'&&x.status==='已完成').reduce((sum,x)=>sum+x.n,0),pending:leads.filter(x=>x.status==='待分析'||classificationQueue.has(x.id)).length,analysisProblems:leads.filter(x=>classificationQueue.error(x.id)).length,total:leads.length,autoOutreach:core.settings().autoOutreach,outreachPaused:core.outreachPauseState(),outreachPending:taskCount('待执行')+taskCount('执行中')+taskCount('待核对')+taskCount('失败'),outreachProblems:0,outreachReviewPending:reviewRows.reduce((sum,x)=>sum+x.n,0),outreachReviewOldestAt:reviewRows.map(x=>x.updated_at).sort()[0]||null,outreachDone:taskCount('已完成'),outreachTotal:tasks.reduce((n,x)=>n+x.n,0)});
+    return respond(res,200,{workflowVersion:2,videoHistoryVersion:1,canSend:core.canSend(),firstMessagesDone:tasks.filter(x=>x.kind==='首信'&&x.status==='已完成'&&require('./workflow.cjs').isConfirmed(x.delivery)).reduce((sum,x)=>sum+x.n,0),firstMessagesUnknown:tasks.filter(x=>x.kind==='首信'&&['历史未核实','未核实','未执行'].includes(x.delivery)).reduce((sum,x)=>sum+x.n,0),pending:leads.filter(x=>x.status==='待分析'||classificationQueue.has(x.id)).length,analysisProblems:leads.filter(x=>classificationQueue.error(x.id)).length,total:leads.length,autoOutreach:core.settings().autoOutreach,outreachPaused:core.outreachPauseState(),outreachPending:taskCount('待执行')+taskCount('执行中')+taskCount('待核对')+taskCount('失败'),outreachProblems:0,outreachReviewPending:reviewRows.reduce((sum,x)=>sum+x.n,0),outreachReviewOldestAt:reviewRows.map(x=>x.updated_at).sort()[0]||null,outreachDone:taskCount('已完成'),outreachTotal:tasks.reduce((n,x)=>n+x.n,0)});
   }
   if(method==='POST'&&pathname==='/api/scan/report'&&role)return respond(res,200,scanStore.report(await body(req)));
   if(method==='POST'&&pathname==='/api/scan/check'&&role)return respond(res,200,scanStore.check(await body(req)));
-  if(method==='GET'&&pathname==='/api/state'&&role==='admin'){const status=new URL(req.url,'http://127.0.0.1').searchParams.get('status')||'';if(!['','待分析','待触达','合作候选','人工接管'].includes(status))throw Error('未知线索状态');return respond(res,200,core.state(status));}
+  if(method==='GET'&&pathname==='/api/state'&&role==='admin'){const status=new URL(req.url,'http://127.0.0.1').searchParams.get('status')||'';if(!['','待分析','待触达','合作候选','人工接管','已拦截','待复核入队','首信未核实','首信未执行','待人工核对'].includes(status))throw Error('未知线索状态');return respond(res,200,{...core.state(status,new URL(req.url,'http://127.0.0.1').searchParams.get('tasks')==='unverified'),runtime:runtime.read()});}
   if(method==='GET'&&pathname==='/api/credentials'&&role==='admin')return respond(res,200,{extension:credentials.extension});
   if(method==='GET'&&pathname.startsWith('/api/messages/')&&role==='admin')return respond(res,200,core.messages(pathname.split('/').at(-1)));
   if(method==='POST'&&pathname==='/api/settings/apply-preset'&&role==='admin'){const result=require('./confirmed-preset.cjs').applyPreset(core,directory,await body(req));return respond(res,200,result);}
@@ -84,10 +78,18 @@ async function route(req,res,pathname,role){
   if(method==='POST'&&pathname.startsWith('/api/classify/')&&role==='admin'){const lead=await ai.classify(core,pathname.split('/').at(-1));return respond(res,200,lead);}
   if(method==='POST'&&pathname.startsWith('/api/test-one/')&&role==='admin')return respond(res,200,core.startSingleTest(pathname.split('/').at(-1)));
   if(method==='POST'&&pathname==='/api/test-stop'&&role==='admin'){core.stopSingleTest();return respond(res,200,{ok:true});}
-  if(method==='POST'&&pathname.startsWith('/api/queue/')&&role==='admin'){const leadId=pathname.split('/').at(-1),lead=core.rowLead(leadId);if(!lead||lead.status!=='待触达')throw Error('只有待触达线索可进入队列');if(!core.settings().firstMessage)throw Error('请填写首信话术');const followed=core.tasks().some(t=>t.lead_id===leadId&&t.kind==='关注'&&t.status==='已完成');const task=core.createTask(leadId,followed?'首信':'关注',followed?core.settings().firstMessage:'');if(!task)throw Error('该客户已有有效任务，请先核对任务状态');return respond(res,200,task);}
+  if(method==='POST'&&pathname.startsWith('/api/queue/')&&role==='admin'){
+    const input=await body(req);
+    if(input.firstMessage!==core.settings().firstMessage)throw Error('首信已变更，请刷新后重新确认');
+    return respond(res,200,core.queueReviewed(pathname.split('/').at(-1)));
+  }
   if(method==='POST'&&pathname.startsWith('/api/handoff/')&&role==='admin'){await notify(pathname.split('/').at(-1),'人工指定接管');return respond(res,200,{ok:true});}
-  if(method==='POST'&&pathname.startsWith('/api/review-task/')&&role==='admin'){const input=await body(req);return respond(res,200,core.reviewTask(pathname.split('/').at(-1),input.decision));}
-  if(method==='GET'&&pathname==='/api/extension/settings'&&role==='extension'){const s=core.settings();return respond(res,200,{account:s.account,keywords:s.keywords,seedUrls:s.seedUrls,videoDays:s.videoDays,autoScan:s.autoScan,scanHours:s.scanHours,autoOutreach:s.autoOutreach,autoReply:s.autoReply,outreachPaused:core.outreachPauseState()});}
+  if(method==='POST'&&pathname.startsWith('/api/review-task/')&&role==='admin'){
+    const input=await body(req);
+    if(input.decision==='确认未发送'&&input.firstMessage!==core.settings().firstMessage)throw Error('首信已变更，请刷新后重新确认');
+    return respond(res,200,core.reviewTask(pathname.split('/').at(-1),input.decision));
+  }
+  if(method==='GET'&&pathname==='/api/extension/settings'&&role==='extension'){const s=core.settings();return respond(res,200,{version,canSend:core.canSend(),account:s.account,keywords:s.keywords,seedUrls:s.seedUrls,videoDays:s.videoDays,autoScan:s.autoScan,scanHours:s.scanHours,autoOutreach:s.autoOutreach,autoReply:s.autoReply,outreachPaused:core.outreachPauseState()});}
   if(method==='POST'&&pathname==='/api/extension/session-identity'&&role==='extension'){
     const input=await body(req);
     // A manually confirmed first message can complete without the extension
@@ -95,22 +97,20 @@ async function route(req,res,pathname,role){
     // stable profile URL so reply monitoring can resume after a reload.
     const lead=input.id
       ? core.rowLead(input.id)
-      : core.db.prepare("SELECT l.* FROM leads l JOIN tasks t ON t.lead_id=l.id WHERE l.profile_url=? AND t.kind='首信' AND t.status='已完成' ORDER BY t.updated_at DESC LIMIT 1").get(input.profileUrl);
+      : core.db.prepare("SELECT l.* FROM leads l JOIN task_results t ON t.lead_id=l.id WHERE l.profile_url=? AND t.kind='首信' AND t.status='已完成' AND t.delivery IN ('页面已回显','人工已确认','历史完成') ORDER BY t.updated_at DESC LIMIT 1").get(input.profileUrl);
     const valid=lead?.profile_url===input.profileUrl;
     return respond(res,200,{id:valid?lead.id:null,name:valid?lead.name:null,account:valid?lead.account:null});
   }
   if(method==='POST'&&pathname==='/api/extension/lease'&&role==='extension'){
     const input=await body(req);let video='';
+    if(input.version!==version)throw Error('请重新加载 v'+version+' 插件后再领取任务');
     if(input.video){const url=require('./scan-store.cjs').canonical(input.video.url),since=String(input.video.since||'');if(!url||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(since)||!Number.isFinite(Date.parse(since)))throw Error('当前视频任务范围无效');video={url,since};}
     return respond(res,200,{task:core.lease(String(input.account||''),video,input.repliesOnly===true)});
   }
   if(method==='POST'&&pathname==='/api/extension/check'&&role==='extension'){const input=await body(req);return respond(res,200,core.checkTask(String(input.id||'')));}
   if(method==='POST'&&pathname==='/api/extension/complete'&&role==='extension'){
     const input=await body(req),task=core.rowTask(input.id);if(!task)throw Error('任务不存在');
-    const done=core.finishTask(input.id,input.status,input.reason);
-    if(input.code==='DAILY_LIMIT'||input.code==='RATE_LIMIT'){
-      core.pauseOutreach(input.reason||'平台提示发送过于频繁，今天停止自动发送，明天恢复',input.code);
-    }
+    const done=core.finishTask(input.id,input.status,input.reason,input);
     if(done.status==='已完成'&&done.kind==='首信'){
       core.addMessage({leadId:done.lead_id,role:'assistant',text:done.text,platformId:String(input.platformId||done.id)});
     }
@@ -118,28 +118,27 @@ async function route(req,res,pathname,role){
       core.addMessage({leadId:done.lead_id,role:'assistant',text:done.text,platformId:String(input.platformId||done.id)});
       await require('./reply-progress.cjs').afterReply(core,done.lead_id,notify);
     }
-    if(['待核对','失败'].includes(done.status)&&done.kind.startsWith('AI回复'))core.event('replyReview','AI 回复结果待自动确认 '+done.id);
+    if(['待核对','失败'].includes(done.status)&&done.kind.startsWith('AI回复'))core.event('replyReview','AI 回复结果待核实 '+done.id);
     return respond(res,200,done);
   }
   if(method==='POST'&&pathname==='/api/extension/message'&&role==='extension'){
-    // Resolve stale send results before deciding whether a reply is active.
-    // This keeps a five-minute auto-confirmed reply from blocking or being
-    // mistaken for an active send when the customer writes again.
+    // Resolve timeouts before deciding whether a new message requires manual review.
     core.autoCompleteExpiredReviews();
     const input=await body(req),lead=core.rowLead(input.leadId);
     if(!lead||lead.profile_url!==input.profileUrl)throw Error('会话身份与线索不一致');
     const added=core.addMessage({leadId:lead.id,role:'customer',text:input.text,platformId:input.platformId});
-    if(added.created&&lead.status!=='人工接管'){
-      if(core.activeReply(lead.id))await notify(lead.id,'客户在 AI 正在发送时又发来新消息，请人工核对');
+    if(added.created&&!core.handedOff(lead)){
+      if(['待人工核对','首信未核实','首信未执行'].includes(lead.status))await notify(lead.id,'上次消息结果未明，请人工核对新消息');
+      else if(core.activeReply(lead.id))await notify(lead.id,'客户在 AI 正在发送时又发来新消息，请人工核对');
       else {
         core.cancelQueuedReplies(lead.id);
         const anchor=core.messages(lead.id).filter(x=>x.role==='customer').at(-1)?.id;
         try{
           const plan=await ai.planReply(core,lead.id);
           const latest=core.messages(lead.id).filter(x=>x.role==='customer').at(-1)?.id;
-          if(latest!==anchor||core.rowLead(lead.id).status==='人工接管')return respond(res,200,{...added,skipped:'客户又发来新消息，旧回复未入队'});
+          if(latest!==anchor||core.handedOff(core.rowLead(lead.id))||!core.settings().autoReply&&!plan.handoff)return respond(res,200,{...added,skipped:'客户又发来新消息，旧回复未入队'});
           if(plan.handoff)await notify(lead.id,plan.reason);
-          else core.createTask(lead.id,`AI回复${core.messages(lead.id).filter(x=>x.role==='assistant').length+1}`,plan.reply);
+          else core.createTask(lead.id,`AI回复${core.aiReplyCount(lead.id)+1}`,plan.reply);
         }catch(e){await notify(lead.id,`AI 无法可靠回复：${e.message}`);}
       }
     }
@@ -156,7 +155,7 @@ const server=http.createServer(async(req,res)=>{
   }catch(e){textError(res,e);}
 });
 server.on('listening',()=>{
-  const sweep=()=>{try{core.autoCompleteExpiredReviews();}catch(error){console.error('任务自动核对异常',error.message);}};
+  const sweep=()=>{try{core.autoCompleteExpiredReviews();}catch(error){console.error('任务核对超时处理异常',error.message);}};
   sweep();
   const timer=setInterval(sweep,1000);
   timer.unref();

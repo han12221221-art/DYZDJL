@@ -24,6 +24,11 @@
   const dailyLimit=scope=>/今日(?:陌生人)?(?:私信|消息)(?:发送)?已达(?:上限|今日上限)|给陌生人发送消息已达到今日上限|明天再发送陌生人消息/.test(clean(visibleText(scope)));
   const rateLimit=scope=>/给陌生人发送消息过于频繁|发送消息过于频繁|请稍后再发送陌生人消息/.test(clean(visibleText(scope)));
   const blocked=()=>unique(document.querySelectorAll('[id*="captcha"],[class*="captcha"],[data-e2e="captcha"]')).length>0||/操作频繁|私信功能.*限制|发送失败/.test(unique(document.querySelectorAll('[role="alert"]')).map(e=>e.textContent).join(''));
+  function platformLimit(){
+    if(dailyLimit(document.body))return {ok:false,code:'DAILY_LIMIT',error:'平台提示今日陌生人私信已达上限，请明天再发送陌生人消息'};
+    if(rateLimit(document.body))return {ok:false,code:'RATE_LIMIT',error:'平台提示陌生人消息发送过于频繁，请稍后再发送'};
+    return null;
+  }
   const sendRestriction=scope=>/对方设置了仅和他互关的人可发消息|仅和.{0,12}互关.{0,12}可发消息|暂无法给对方发送消息|你不在范围内|消息发送失败/.test(clean(visibleText(scope)));
   const strangerNotice=scope=>/对方回复或关注之前，只能发一条文字消息/.test(clean(visibleText(scope)));
   const chatUnavailableReason=portal=>{
@@ -149,15 +154,23 @@
       await sleep(250);
     }
   }
-  function commentScrollRoot(){
-    let node=document.querySelector('[data-e2e="comment-item"],[data-comment-id],.comment-item,[class*="CommentItem"]')
-      ||document.querySelector('[data-e2e="comment-list"],[class*="CommentList"],[class*="comment-list"]');
-    while(node&&node!==document.body){
-      if(node.scrollHeight>node.clientHeight+50&&/auto|scroll/.test(getComputedStyle(node).overflowY))return node;
-      node=node.parentElement;
+  function commentScrollRoots(){
+    const itemSelector='[data-e2e="comment-item"],[data-comment-id],.comment-item,[class*="CommentItem"]';
+    const listSelector='[data-e2e="comment-list"],[class*="CommentList"],[class*="comment-list"]';
+    const pick=q=>unique(document.querySelectorAll(q))[0]||document.querySelector(q);
+    const list=pick(listSelector),item=pick(itemSelector);
+    const roots=new Set();
+    for(let seed of [item,list]){
+      for(let node=seed;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement){
+        if(node.clientHeight>0&&node.scrollHeight>node.clientHeight+2&&/auto|scroll|overlay/.test(getComputedStyle(node).overflowY))roots.add(node);
+      }
     }
-    const list=document.querySelector('[data-e2e="comment-list"],[class*="CommentList"],[class*="comment-list"]');
-    return list&&visible(list)&&list.clientHeight>0?list:null;
+    if(!roots.size&&list&&visible(list)&&list.clientHeight>0)roots.add(list);
+    return [...roots];
+  }
+  function foldedReplies(root){
+    return unique(root.querySelectorAll('span,button,[role="button"]')).filter(e=>
+      /^(?:展开|查看)(?:更多|全部|剩余)?\s*(?:\d+\s*条?)?\s*(?:回复|条回复)(?:\s*[（(]?\d+[)）]?)?$/.test(clean(e.textContent)));
   }
   async function follow(task,epoch){
     if(userUrl(location.href)!==task.profile_url)return{ok:false,error:'当前主页与任务客户不一致'};
@@ -180,6 +193,7 @@
     return{ok:false,attempted:true,error:'关注后状态未确认，需人工核对'};
   }
   function privateEntry(task){
+    const limit=platformLimit();if(limit)return limit;
     if(userUrl(location.href)!==task.profile_url)return {ok:false,error:'当前主页与任务客户不一致'};
     if(blocked())return {ok:false,error:'页面出现验证或操作限制'};
     const list=buttons(document,'私信').concat(buttons(document,'发私信')).filter(e=>!e.closest('aside,[role="dialog"],[data-e2e="im-dialog"]'));
@@ -187,6 +201,7 @@
     return clickTarget(list[0]);
   }
   function conversationEntry(task){
+    const limit=platformLimit();if(limit)return limit;
     if(userUrl(location.href)!==task.profile_url||blocked())return {ok:false,error:'主页不匹配或存在操作限制'};
     const current=chat();
     if(current&&matchesChat(current,task.profile_url,task.name))return {ok:true,ready:true};
@@ -219,7 +234,8 @@
   async function verifySent(task,before){
     const text=task.text;
     for(let i=0;i<75;i++){
-      await sleep(200);const c=chat();if(!c)return{ok:false,error:'发送后会话消失'};
+      await sleep(200);const limit=platformLimit();if(limit)return limit;
+      const c=chat();if(!c)return{ok:false,error:'发送后会话消失'};
       if(dailyLimit(c.scope)||dailyLimit(document.body))return{ok:false,code:'DAILY_LIMIT',error:'平台提示今日陌生人私信已达上限，请明天再发送陌生人消息'};
       if(rateLimit(c.scope)||rateLimit(document.body))return{ok:false,code:'RATE_LIMIT',error:'平台提示陌生人消息发送过于频繁，请稍后再发送'};
       if(blocked())return{ok:false,error:'平台提示限制或发送失败'};
@@ -236,6 +252,19 @@
     if(isCapture&&globalThis.__ENGINEERING_CAPTURE_ACTIVE__){send({error:'当前页面正在采集'});return;}
     if(isCapture)globalThis.__ENGINEERING_CAPTURE_ACTIVE__=true;
     (async()=>{
+      if(message.type==='canReleaseChat'){
+        const c=chat();
+        return {safe:!!c&&message.profileUrl===userUrl(location.href)&&!reading&&!!lastSession&&
+          lastSession.profileUrl===message.profileUrl&&matchesChat(c,message.profileUrl,lastSession.name)&&
+          !cleanEditor(editorText(c.editor))&&!messageBoxes(c.scope).some(b=>role(b)==='customer'&&!seen.has(messageKey(b)))};
+      }
+      if(message.type==='verifyRecipient'){
+        const c=chat(),limit=platformLimit();
+        if(limit)return limit;
+        if(!c||blocked()||!matchesChat(c,message.task.profile_url,message.task.name)||
+          cleanEditor(editorText(c.editor))!==cleanEditor(message.task.text))return {ok:false,error:'会话或草稿发生变化，未发送'};
+        return {ok:true};
+      }
       if(message.type==='videoMeta')return videoMeta();
       if(message.type==='profileIp'){
         const current=userUrl(location.href);
@@ -280,31 +309,61 @@
         await openComments();
         const all=new Map();
         let visibleCount=0,skipped=0,complete=false,reason='';
-        let unchanged=0;
+        let unchanged=0,rounds=0,switched=0,expanded=0;
+        let last=null,selected=null,hadFold=false,unreadable=false;
+        const clicked=new WeakSet();
         await scanPause(2500);
         for(let i=0;i<60;i++){
           if((await chrome.runtime.sendMessage({type:'isStopped'}))?.stopped)return {error:'插件已手动停止'};
+          if(blocked())throw Error('页面出现验证或操作限制，采集已暂停');
+          if(videoMeta().url!==captureMeta.url)throw Error('视频已经切换，采集已停止');
+          rounds=i+1;
           const batch=captureItems();visibleCount=Math.max(visibleCount,batch.visible);skipped=Math.max(skipped,batch.skipped);
           const before=all.size;
           for(const row of batch.rows)all.set([row.profileUrl,row.comment,row.videoUrl].join('|'),row);
-          unchanged=all.size===before?unchanged+1:0;
-          await progress(`正在翻评论：第 ${i+1}/60 轮，已识别 ${all.size} 条；等待页面加载后继续`);
-          const root=commentScrollRoot();
-          if(!root){reason='未识别评论区滚动容器，只采到当前已加载的评论';break;}
-          const atBottom=root.scrollTop+root.clientHeight>=root.scrollHeight-20;
+          const roots=commentScrollRoots();
+          if(!roots.length){
+            if(i<2){await scanPause(1500);continue;}
+            reason='未识别评论区滚动容器，只采到当前已加载的评论';break;
+          }
+          if(!roots.includes(selected))selected=roots[0];
+          let root=selected;
+          const moved=last&&last.root===root&&(Math.abs(root.scrollTop-last.top)>1||root.scrollHeight!==last.height);
+          unchanged=all.size===before&&!moved?unchanged+1:0;
+          await progress(`正在翻评论：第 ${rounds}/60 轮，已识别 ${all.size} 条，已展开 ${expanded} 处回复`);
+          const atBottom=root.scrollTop+root.clientHeight>=root.scrollHeight-8;
           const end=atBottom&&[...root.querySelectorAll('span,p,div')].some(e=>!e.children?.length&&
-            /^(暂时没有更多(?:评论)?了?|没有更多评论了?|没有更多了|已经到底了)$/.test(clean(e.textContent))&&
+            /^(?:暂时没有更多(?:评论)?了?|没有更多(?:评论)?了?|已经到底了?|暂无评论|已展示全部评论|没有更多内容了)[~～。!！]?$/.test(clean(e.textContent))&&
             !e.closest?.('[data-e2e="comment-item"],[data-comment-id],.comment-item')&&visible(e));
-          const folded=end&&[...root.querySelectorAll('span,button,[role="button"]')].some(e=>/^(展开|查看).{0,15}(回复|条回复)/.test(clean(e.textContent))&&visible(e));
-          if(atBottom&&end&&unchanged>=2){complete=!folded;reason=folded?'主评论已到底，仍有折叠回复未展开':'页面明确显示到底；仅限当前可见评论';break;}
-          if(atBottom&&unchanged>=4){reason='连续等待仍无新评论，未看到明确到底提示；保留为部分采集';break;}
-          if(unchanged>=6){reason='连续6轮滚动仍无新评论，保留为部分采集，避免页面长期占用内存';break;}
+          const folds=foldedReplies(root);
+          const button=folds.find(e=>!clicked.has(e)&&!e.closest?.('form,[contenteditable="true"]')&&
+            e.closest?.('[data-e2e="comment-item"],[data-comment-id],.comment-item')&&typeof e.click==='function');
+          if(button&&expanded<30&&i<59){
+            clicked.add(button);button.click();expanded++;unchanged=0;
+            await scanPause(1500);continue;
+          }
+          if(folds.length)hadFold=true;
+          if(batch.visible&&batch.rows.length===0&&unchanged>=2)unreadable=true;
+          if(end&&unchanged>=2){
+            complete=!hadFold&&!unreadable;
+            reason=hadFold?'主评论已到底，仍有折叠回复未展开':unreadable?'页面有未识别的评论，保留为部分采集':'页面明确显示到底，仅限已加载评论';
+            break;
+          }
+          if(atBottom&&unchanged>=4){reason='连续等待仍无新评论，未看到明确到底提示，保留为部分采集';break;}
+          if(unchanged>=3&&roots.indexOf(root)+1<roots.length&&switched<3){
+            selected=root=roots[roots.indexOf(root)+1];switched++;unchanged=0;
+          }
+          if(unchanged>=6){reason='连续6轮未识别新评论或滚动进展，保留为部分采集';break;}
           if(i===59){reason='已达到60轮滚动上限，保留为部分采集';break;}
-          root.scrollBy({top:Math.max(250,Math.floor(root.clientHeight*0.7)),behavior:'smooth'});
-          await scanPause(2500);
+          last={root,top:root.scrollTop,height:root.scrollHeight};
+          const step=Math.max(50,Math.floor(root.clientHeight*0.7));
+          if(unchanged>=2&&typeof root.scrollTo==='function')root.scrollTo({top:root.scrollTop+step,behavior:'instant'});
+          else if(typeof root.scrollBy==='function')root.scrollBy({top:step,behavior:'smooth'});
+          else root.scrollTop+=step;
+          await scanPause(unchanged>=2?3500:2500);
         }
         let created=0;for(const data of all.values()){if((await chrome.runtime.sendMessage({type:'isStopped'}))?.stopped)return {error:'插件已手动停止'};const response=await chrome.runtime.sendMessage({type:'lead',data:{...data,recheck:message.recheck===true}});if(!response?.ok)throw Error(response?.error||'评论入库未收到回执');if(response.created)created++;}
-        return{found:all.size,created,visible:visibleCount,skipped,complete,reason};
+        return{found:all.size,created,visible:visibleCount,skipped,complete,reason,rounds,expanded,switched};
       }
       if(message.type==='follow')return await follow(message.task,message.epoch);
       if(message.type==='checkSession'){const c=chat();return {ok:!!c&&matchesChat(c,message.task.profile_url,message.task.name)};}
@@ -318,7 +377,7 @@
       return{error:'未知动作'};
     })().then(send).catch(e=>send({ok:false,error:e.message})).finally(()=>{if(isCapture)globalThis.__ENGINEERING_CAPTURE_ACTIVE__=false;});return true;
   });
-  let seen=new Set(),lastSession='',reading=false;
+  let seen=new Set(),lastSession=null,reading=false;
   setInterval(async()=>{
     if(reading||!userUrl(location.href)||!chrome.runtime?.id)return;
     reading=true;
@@ -326,7 +385,9 @@
       const r=await chrome.runtime.sendMessage({type:'session'}),session=r.session;
       if(!session||userUrl(location.href)!==session.profileUrl)return;
       const c=chat();if(!c||!matchesChat(c,session.profileUrl,session.name))return;
-      const key=session.leadId;if(key!==lastSession){seen=new Set(session.baseline||[]);lastSession=key;}
+      await chrome.runtime.sendMessage({type:'watchActive',profileUrl:session.profileUrl});
+      if(session.leadId!==lastSession?.leadId)seen=new Set(session.baseline||[]);
+      lastSession=session;
       for(const b of messageBoxes(c.scope)){
         if(!matchesChat(c,session.profileUrl,session.name))break;
         if(role(b)!=='customer')continue;const id=messageKey(b);if(seen.has(id))continue;

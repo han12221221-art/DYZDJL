@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "韩工工程获客助手 · 本地版",
-  "version": "0.2.40",
+  "version": "0.2.41",
   "description": "采集当前可见评论，与本地工作台协作执行关注和私信任务。",
   "permissions": [
     "storage",

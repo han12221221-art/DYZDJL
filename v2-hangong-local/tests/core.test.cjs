@@ -123,7 +123,7 @@ test('插件停止时未操作任务重新入队，不产生关注或首信结�
   const again=f.core.lease('抖音号');assert.equal(again.id,leased.id);
 }finally{f.cleanup();}});
 
-test('待核对超过五分钟自动确认成功并继续下一步',()=>{const f=fixture();try{
+test('关注待核对超时只结束等待，不伪造关注成功或发送首信',()=>{const f=fixture();try{
   f.core.saveSettings({service:'工程服务',firstMessage:'你好',autoOutreach:true,sendFrom:'00:00',sendTo:'23:59'});
   const lead=f.core.ingest({profileUrl:'https://www.douyin.com/user/timeout',comment:'需要算量',ip:'四川'}).lead;
   f.core.updateLead(lead.id,'待触达',90,'测试');f.core.createTask(lead.id,'关注');
@@ -131,11 +131,12 @@ test('待核对超过五分钟自动确认成功并继续下一步',()=>{const f
   const old=new Date(Date.now()-6*60*1000).toISOString();
   f.core.db.prepare('UPDATE tasks SET updated_at=? WHERE id=?').run(old,task.id);
   assert.equal(f.core.autoCompleteExpiredReviews(),1);
-  assert.equal(f.core.rowTask(task.id).status,'已完成');
-  assert.equal(f.core.rowLead(lead.id).status,'待触达');
-  assert.equal(f.core.tasks().some(x=>x.kind==='首信'&&x.status==='待执行'),true);
+  assert.equal(f.core.rowTask(task.id).status,'未核实');
+  assert.equal(f.core.rowLead(lead.id).status,'关注未核实');
+  assert.equal(f.core.tasks().some(x=>x.kind==='首信'),false);
+  assert.equal(f.core.createTask(lead.id,'关注'),null);
 }finally{f.cleanup();}});
-test('AI回复超时默认完成一次，后续回复可领取',()=>{
+test('AI 回复超时不写虚假消息，保留原因并转人工',()=>{
   const f=fixture();
   try {
     const lead=f.core.ingest({profileUrl:'https://www.douyin.com/user/review-ai',comment:'消防工程'}).lead;
@@ -147,12 +148,13 @@ test('AI回复超时默认完成一次，后续回复可领取',()=>{
     f.core.db.prepare('UPDATE tasks SET updated_at=? WHERE id=?').run(new Date(Date.now()-300000).toISOString(),task.id);
     assert.equal(f.core.autoCompleteExpiredReviews(),1);
     assert.equal(f.core.autoCompleteExpiredReviews(),0);
-    assert.equal(f.core.messages(lead.id).length,1);
-    assert.equal(f.core.rowLead(lead.id).status,'已发首信');
+    assert.equal(f.core.messages(lead.id).length,0);
+    assert.equal(f.core.rowLead(lead.id).status,'人工接管');
     assert.match(f.core.rowTask(task.id).reason,/未读到回执/);
-    f.core.createTask(lead.id,'AI回复2','收到');
+    assert.equal(f.core.aiReplyCount(lead.id),0);
+    assert.equal(f.core.createTask(lead.id,'AI回复2','收到'),null);
     f.core.saveSettings({sendFrom:'00:00',sendTo:'23:59'});
-    assert.equal(f.core.lease('抖音号',null,true).kind,'AI回复2');
+    assert.equal(f.core.lease('抖音号',null,true),null);
   } finally {f.cleanup();}
 });
 

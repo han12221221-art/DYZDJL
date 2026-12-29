@@ -64,11 +64,11 @@ function createCore(directory) {
   const settings = () => ({ ...defaults, ...getKv('settings'), account: defaults.account });
   const event = (type, detail) => db.prepare('INSERT INTO events VALUES(?,?,?,?)').run(uid(), type, clean(detail, 1000), now());
   const withDate = row => row ? {...row,...(getKv('commentTime:'+row.id)||{}),lead_type:getKv('leadType:'+row.id)||'',comment_score:getKv('commentScore:'+row.id)} : row;
-  const rowLead = id => withDate(db.prepare('SELECT * FROM leads WHERE id=?').get(id));
-  // A task whose external result could not be confirmed is held for a short
-  // review window. After that window the requested default is success so the
-  // queue can continue without requiring an operator to unblock it.
-  const manualReviewTimeoutMs = 5 * 60 * 1000;
+  const {createWorkflow,blockedStatuses}=require('./workflow.cjs');
+  const workflow=createWorkflow(db,getKv,putKv);
+  const {rowTask,handedOff,aiReplyCount}=workflow;
+  const rowLead=id=>withDate(workflow.rowLead(id));
+  const autoCompleteExpiredReviews=()=>review.expire();
   const nextBeijingMidnight = () => {
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric'
@@ -93,43 +93,18 @@ function createCore(directory) {
     event('outreachPause', `${pause.reason}；预计 ${new Date(pause.resumeAt).toISOString()} 恢复`);
     return pause;
   };
-  const autoCompleteExpiredReviews = () => {
-    const cutoff = new Date(Date.now() - manualReviewTimeoutMs).toISOString();
-    const expired = db.prepare("SELECT * FROM tasks WHERE status IN ('待核对','失败') AND updated_at<=? ORDER BY updated_at").all(cutoff);
-    if (!expired.length) return 0;
-    let completed = 0;
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      for (const task of expired) {
-        const reason = '超时默认完成（平台结果未核实）：' + (task.reason || task.status);
-        const changed = db.prepare("UPDATE tasks SET status='已完成',reason=?,lease_until=NULL,updated_at=? WHERE id=? AND status=? AND updated_at=?").run(reason, now(), task.id, task.status, task.updated_at);
-        if (!changed.changes) continue;
-        const lead = rowLead(task.lead_id);
-        if (task.kind.startsWith('AI回复') && task.text) {
-          db.prepare('INSERT INTO messages VALUES(?,?,?,?,?,?) ON CONFLICT(lead_id,role,platform_id) DO NOTHING').run(uid(), lead.id, 'assistant', task.text, task.id, now());
-        }
-        if (lead.status !== '人工接管') {
-          if (task.kind === '关注') {
-            db.prepare('UPDATE leads SET status=?,updated_at=? WHERE id=?').run('待触达', now(), lead.id);
-            const single = getKv('singleTask:'+task.id);
-            if (settings().firstMessage && (!single || testSession()?.leadId === lead.id)) {
-              const next = createTask(lead.id, '首信', settings().firstMessage);
-              if (next && single) putKv('singleTask:'+next.id, true);
-            }
-          } else if (task.kind === '首信' || (task.kind.startsWith('AI回复') && lead.status === '待人工核对')) {
-            db.prepare('UPDATE leads SET status=?,updated_at=? WHERE id=?').run('已发首信', now(), lead.id);
-          }
-        }
-        event('taskReview', `${task.kind} ${reason} ${task.id}`);
-        completed++;
-      }
-      db.exec('COMMIT');
-    } catch (error) { db.exec('ROLLBACK'); throw error; }
-    return completed;
+  const tasks=(unverified=false)=>{
+    autoCompleteExpiredReviews();
+    const where=unverified?"WHERE t.kind='首信' AND (t.status IN ('待核对','失败','未核实','未执行') OR t.delivery='历史未核实')":'';
+    return db.prepare(`SELECT t.*,l.name,l.profile_url FROM task_results t JOIN leads l ON l.id=t.lead_id
+      ${where} ORDER BY t.created_at DESC ${unverified?'':'LIMIT 300'}`).all();
   };
-  const rowTask = id => db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
-  const tasks = () => { autoCompleteExpiredReviews(); return db.prepare('SELECT * FROM tasks ORDER BY created_at DESC LIMIT 300').all(); };
-  const leads = (status='') => status?db.prepare('SELECT * FROM leads WHERE status=? ORDER BY created_at DESC').all(status).map(withDate):db.prepare('SELECT * FROM leads ORDER BY created_at DESC LIMIT 500').all().map(withDate);
+  const leads=(status='')=>{
+    const rows=status==='已拦截' ? db.prepare("SELECT * FROM lead_visibility WHERE effective_status IN ("+blockedStatuses.map(()=>'?').join(',')+") ORDER BY created_at DESC").all(...blockedStatuses)
+      :status?db.prepare("SELECT * FROM lead_visibility WHERE effective_status=? ORDER BY created_at DESC").all(status)
+      :db.prepare('SELECT * FROM lead_visibility ORDER BY created_at DESC LIMIT 500').all();
+    return rows.map(workflow.decorate).map(withDate);
+  };
   const messages = leadId => db.prepare('SELECT * FROM messages WHERE lead_id=? ORDER BY created_at,id').all(leadId);
   const saveSettings = input => {
     if('commentMonths' in input||'videoMonths' in input)throw Error('时间范围已改为天数，请刷新工作台后保存');
@@ -154,12 +129,10 @@ function createCore(directory) {
       if(!['number','string'].includes(typeof input.minScore)||!String(input.minScore).trim()||!Number.isInteger(score)||score<1||score>130)throw Error('首信门槛请填写1至130的整数');
       next.minScore=score;
     }
-    if (!/^\d{2}:\d{2}$/.test(next.sendFrom) || !/^\d{2}:\d{2}$/.test(next.sendTo) || next.sendFrom >= next.sendTo) throw Error('发送时间必须为同一天内的有效区间');
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(next.sendFrom) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(next.sendTo) || next.sendFrom >= next.sendTo) throw Error('发送时间必须为同一天内的有效区间');
     if((next.autoOutreach||next.autoReply)&&testSession())throw Error('请先停止单人测试，再开启全局自动任务');
     if (next.autoOutreach && (!next.service || !next.firstMessage)) throw Error('请先填写筛选标准手册和指定首信话术');
-    if (next.firstMessage !== before.firstMessage) {
-      db.prepare("UPDATE tasks SET status='已取消',reason='首信话术已修改',updated_at=? WHERE kind='首信' AND status='待执行'").run(now());
-    }
+    review.settingsChanged(before,next);
     if (!next.autoReply) db.prepare("UPDATE tasks SET status='已取消',reason='自动回复已关闭',updated_at=? WHERE kind LIKE 'AI回复%' AND status='待执行'").run(now());
     putKv('settings', next); event('settings', '设置已更新'); return publicSettings();
   };
@@ -191,9 +164,9 @@ function createCore(directory) {
     db.prepare('UPDATE leads SET status=?,score=?,reason=?,updated_at=? WHERE id=?').run(status,score,clean(reason,1000),now(),id);
     return rowLead(id);
   };
-  const createTask = (leadId, kind, textValue='') => {
+  const createTask = (leadId, kind, textValue='',reviewed=false) => {
     const lead = rowLead(leadId); if (!lead) throw Error('线索不存在');
-    if (getKv('profileGate:'+leadId)) return null;
+    if (review.blocked(lead,kind,reviewed)) return null;
     if (db.prepare("SELECT id FROM tasks WHERE lead_id=? AND kind=? AND status IN ('待执行','执行中','已完成','待核对')").get(leadId,kind)) return null;
     if (['关注','首信'].includes(kind) && db.prepare("SELECT t.id FROM tasks t JOIN leads l ON l.id=t.lead_id WHERE l.account=? AND l.profile_url=? AND t.kind IN ('关注','首信') AND t.status IN ('待执行','执行中','已完成','待核对') AND (t.kind=? OR ?='关注') LIMIT 1").get(lead.account,lead.profile_url,kind,kind)) return null;
     const id=uid(), time=now(); db.prepare('INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?)').run(id,leadId,kind,clean(textValue,2000),'待执行',null,'',time,time);
@@ -205,7 +178,7 @@ function createCore(directory) {
   const startSingleTest=id=>{
     if(settings().autoOutreach||settings().autoReply)throw Error('单人测试前请关闭自动触达和自动回复');
     if(testSession())throw Error('已有单人测试，请先停止或等待结束');
-    if(tasks().some(t=>t.status==='执行中'))throw Error('有任务正在执行，请等待完成');
+    if(db.prepare("SELECT 1 FROM tasks WHERE status='执行中' LIMIT 1").get())throw Error('有任务正在执行，请等待完成');
     const lead=rowLead(id);if(!lead||!['待触达','合作候选'].includes(lead.status))throw Error('仅可选择待触达或合作候选');
     const cg=timeFilter(lead,settings().commentDays),vg=timeFilter({comment_date:lead.video_date},settings().videoDays);
     if(!cg.pass||!vg.pass)throw Error(cg.reason||vg.reason);
@@ -221,11 +194,9 @@ function createCore(directory) {
     account = defaults.account;
     if (!canSend() || outreachPauseState()) return null;
     autoCompleteExpiredReviews();
-    const prior = db.prepare("SELECT * FROM tasks WHERE status='执行中' AND lease_until<?").all(now());
-    for (const t of prior) db.prepare("UPDATE tasks SET status='待核对',reason='执行超时，禁止自动重试',updated_at=? WHERE id=?").run(now(),t.id);
     const test=testSession();
     const target=video&&video.url&&video.since?video:null;
-    const sql="SELECT t.*,l.name,l.profile_url,l.account FROM tasks t JOIN leads l ON l.id=t.lead_id WHERE t.status='待执行' AND l.account=? AND l.status NOT IN ('人工接管','待人工核对')"+(repliesOnly?" AND t.kind LIKE 'AI回复%'":'')+(target?" AND l.video_url=? AND t.kind IN ('关注','首信')":'')+" ORDER BY CASE WHEN t.kind LIKE 'AI回复%' THEN 0 WHEN t.kind='首信' THEN 1 ELSE 2 END,t.created_at";
+    const sql="SELECT t.*,l.name,l.profile_url,l.account FROM tasks t JOIN leads l ON l.id=t.lead_id WHERE t.status='待执行' AND l.account=? AND l.status NOT IN ('人工接管','待人工核对') AND NOT EXISTS(SELECT 1 FROM leads p WHERE p.account=l.account AND p.profile_url=l.profile_url AND p.status='人工接管')"+(repliesOnly?" AND t.kind LIKE 'AI回复%'":'')+(target?" AND l.video_url=? AND t.kind IN ('关注','首信')":'')+" ORDER BY CASE WHEN t.kind LIKE 'AI回复%' THEN 0 WHEN t.kind='首信' THEN 1 ELSE 2 END,t.created_at";
     const task=db.prepare(sql).all(...(target?[account,target.url]:[account])).find(t=>test?t.lead_id===test.leadId&&['关注','首信'].includes(t.kind):(!getKv('singleTask:'+t.id)&&(t.kind.startsWith('AI回复')?settings().autoReply:settings().autoOutreach)));
     if (!task) return null;
     const until=new Date(Date.now()+90000).toISOString();
@@ -238,12 +209,13 @@ function createCore(directory) {
     if(!task||task.status!=='执行中'||!task.lease_until||task.lease_until<=now())return {ready:false,reason:'任务未在有效执行期'};
     if(getKv('singleTask:'+task.id)&&testSession()?.leadId!==task.lead_id)return {ready:false,reason:'此单人测试已结束'};
     const lead=rowLead(task.lead_id),s=settings();
-    if(!lead||lead.status==='人工接管'||lead.status==='待人工核对')return {ready:false,reason:'线索已转人工或待核对'};
+    if(outreachPauseState())return {ready:false,reason:'平台限制期间禁止发送'};
+    if(!lead||handedOff(lead)||lead.status==='待人工核对')return {ready:false,reason:'线索已转人工或待核对'};
     if(['关注','首信'].includes(task.kind)){const gate=timeFilter(lead,s.commentDays),vg=timeFilter({comment_date:lead.video_date},s.videoDays);if(!gate.pass)return {ready:false,reason:gate.reason};if(!vg.pass)return {ready:false,reason:vg.reason.replace('评论','视频')};}
     if(['关注','首信'].includes(task.kind)&&lead.comment_score&&!getKv('singleTask:'+task.id)){const scored=require('./comment-score.cjs').scoreComment(lead,s.commentScoringRules,new Date(),s);if(scored.score<s.minScore)return {ready:false,reason:'当前评论得分低于入围门槛，请重新分析'};}
     if(testSession()&&(testSession().leadId!==task.lead_id||!['关注','首信'].includes(task.kind)))return {ready:false,reason:'单人测试范围不匹配'};
     if(!canSend())return {ready:false,reason:'不在发送时间段'};
-    if(task.kind.startsWith('AI回复')&&messages(task.lead_id).filter(x=>x.role==='assistant').length>=15)return {ready:false,reason:'AI 已回复15轮，已达上限'};
+    if(task.kind.startsWith('AI回复')&&aiReplyCount(task.lead_id)>=15)return {ready:false,reason:'AI 已回复15轮，已达上限'};
     if(task.kind.startsWith('AI回复')&&!s.autoReply)return {ready:false,reason:'自动回复已关闭'};
     if(!task.kind.startsWith('AI回复')&&!outreachAllowed(task.lead_id))return {ready:false,reason:'自动触达已关闭'};
     if(task.kind==='首信'&&task.text!==s.firstMessage)return {ready:false,reason:'首信话术已变化'};
@@ -251,41 +223,88 @@ function createCore(directory) {
   };
   const cancelQueuedReplies=leadId=>db.prepare("UPDATE tasks SET status='已取消',reason='客户发送了更新的消息',updated_at=? WHERE lead_id=? AND kind LIKE 'AI回复%' AND status='待执行'").run(now(),leadId).changes;
   const activeReply=leadId=>db.prepare("SELECT * FROM tasks WHERE lead_id=? AND kind LIKE 'AI回复%' AND status='执行中' LIMIT 1").get(leadId);
-  const finishTask = (id, status, reason='') => {
-    const task=rowTask(id); if (!task) throw Error('任务不存在');
-    if (task.status!=='执行中') throw Error('任务状态已变化');
-    if (!['已完成','待核对','失败','待执行','已取消'].includes(status)) throw Error('无效任务结果');
-    if(status==='待执行'&&reason!=='插件已手动停止，尚未操作'&&!String(reason).startsWith('平台提示今日陌生人私信已达上限'))throw Error('只有未操作或平台日上限任务可重新入队');
-    db.prepare('UPDATE tasks SET status=?,reason=?,lease_until=NULL,updated_at=? WHERE id=?').run(status,clean(reason,500),now(),id);
-    if(status==='已取消' && (reason.includes('非四川')||reason.includes('未识别到IP属地'))){
-      putKv('profileGate:'+task.lead_id,{code:reason.includes('非四川')?'OUTSIDE_SICHUAN':'PROFILE_IP_UNKNOWN',reason:clean(reason,500),updatedAt:now()});
-      updateLead(task.lead_id,'排除',rowLead(task.lead_id).score,reason);
+  const finishTask=(id,status,reason='',meta={})=>{
+    const task=rowTask(id);if(!task)throw Error('任务不存在');
+    reason=clean(reason,500);
+    const limit=['DAILY_LIMIT','RATE_LIMIT'].includes(meta.code);
+    if(limit){
+      pauseOutreach(reason||'平台已限制发送',meta.code);
+      // Only requeue when the extension explicitly reports no send attempt.
+      status=meta.attempted===false?'待执行':'待核对';
     }
-    if (status==='已完成' && task.kind==='关注' && (!getKv('singleTask:'+task.id)||testSession()?.leadId===task.lead_id)){const next=createTask(task.lead_id,'首信',settings().firstMessage);if(next&&getKv('singleTask:'+task.id))putKv('singleTask:'+next.id,true);}
-    if (status==='已完成' && task.kind==='首信') updateLead(task.lead_id,'已发首信',rowLead(task.lead_id).score,rowLead(task.lead_id).reason);
-    if (status==='待核对') updateLead(task.lead_id,'待人工核对',rowLead(task.lead_id).score,reason);
-    if(testSession()?.leadId===task.lead_id&&(task.kind==='首信'||['失败','待核对'].includes(status)))stopSingleTest();
-    event('taskResult', `${task.kind} ${status} ${reason}`); return rowTask(id);
+    if(task.status!=='执行中')throw Error('任务状态已变化');
+    if(!['已完成','待核对','失败','待执行','已取消'].includes(status))throw Error('无效任务结果');
+    if(status==='待执行'&&!limit&&reason!=='插件已手动停止，尚未操作'&&!reason.startsWith('平台提示今日陌生人私信已达上限'))throw Error('仅确认尚未操作的任务允许重新入队');
+    const lead=rowLead(task.lead_id),manual=handedOff(lead);
+    if(manual&&status==='待执行'){status='已取消';reason='人工接管，禁止继续执行';}
+    const action=task.kind;
+    const result=status==='已完成'?(action==='关注'?'关注已确认':'页面已回显')
+      :status==='已取消'?'已取消':status==='待执行'?null
+      :meta.attempted===false?'未执行':'待核实';
+    db.exec('SAVEPOINT finish_task');
+    try{
+      db.prepare('UPDATE tasks SET status=?,reason=?,lease_until=NULL,updated_at=? WHERE id=?').run(status,reason,now(),id);
+      if(result)workflow.outcome(id,result);
+      else db.prepare('DELETE FROM task_outcomes WHERE task_id=?').run(id);
+      if(!manual){
+        if(status==='已取消'&&(reason.includes('非四川')||reason.includes('未识别到IP属地')||['OUTSIDE_SICHUAN','PROFILE_IP_UNKNOWN'].includes(meta.code))){
+          putKv('profileGate:'+lead.id,{code:meta.code==='OUTSIDE_SICHUAN'||reason.includes('非四川')?'OUTSIDE_SICHUAN':'PROFILE_IP_UNKNOWN',reason,updatedAt:now()});
+          updateLead(lead.id,'排除',lead.score,reason);
+        }
+        if(status==='已完成'&&action==='关注'&&(!getKv('singleTask:'+id)||testSession()?.leadId===lead.id)){
+          if(settings().firstMessage){
+            const next=createTask(lead.id,'首信',settings().firstMessage);
+            if(next&&getKv('singleTask:'+id))putKv('singleTask:'+next.id,true);
+          }else workflow.reviewHold(lead.id,'缺少首信话术，请复核');
+        }
+        if(status==='已完成'&&action==='首信')updateLead(lead.id,'已发首信',lead.score,lead.reason);
+        if(['失败','待核对'].includes(status))updateLead(lead.id,'待人工核对',lead.score,reason);
+      }
+      if(testSession()?.leadId===lead.id&&(action==='首信'||['失败','待核对','已取消'].includes(status)))stopSingleTest();
+      event('taskResult',action+' '+status+' '+reason);
+      db.exec('RELEASE finish_task');
+      return rowTask(id);
+    }catch(e){db.exec('ROLLBACK TO finish_task; RELEASE finish_task');throw e;}
   };
   const reviewTask=(id,decision)=>{
-    const task=rowTask(id);if(!task||!['待核对','失败'].includes(task.status))throw Error('只有待核对或失败任务可人工处理');
+    const task=rowTask(id);
+    if(!task||(!['待核对','失败','未执行','未核实'].includes(task.status)&&task.delivery!=='历史未核实'))throw Error('只有未核实任务可人工处理');
     if(!['已发送','确认未发送','取消'].includes(decision))throw Error('无效核对结果');
-    const lead=rowLead(task.lead_id);
+    const lead=rowLead(task.lead_id),manual=handedOff(lead);
     if(decision==='确认未发送'){
-      if(lead.status==='人工接管')throw Error('客户已转人工，不能重新入队');
+      if(manual)throw Error('客户已转人工，不能重新入队');
+      if(getKv('singleTask:'+id))throw Error('原单人测试已结束，禁止转为自动任务');
       if(task.kind==='首信'&&!settings().firstMessage)throw Error('请先填写首信话术');
+      if(task.kind.startsWith('AI回复'))throw Error('旧 AI 回复不能自动重发，请转人工核实最新对话');
+      const other=db.prepare(`SELECT 1 FROM tasks t JOIN leads p ON p.id=t.lead_id WHERE p.profile_url=? AND t.id<>?
+        AND (t.kind=? OR t.kind='首信') AND t.status IN ('已完成','执行中','待执行','失败','待核对','未核实','未执行') LIMIT 1`).get(lead.profile_url,id,task.kind);
+      const restricted=db.prepare(`SELECT 1 FROM leads p LEFT JOIN kv k ON k.key='profileGate:'||p.id
+        WHERE p.account=? AND p.profile_url=? AND (k.key IS NOT NULL OR (p.id<>? AND p.status IN ('待人工核对','已发首信'))) LIMIT 1`)
+        .get(lead.account,lead.profile_url,lead.id);
+      if(other||restricted)throw Error('存在后续任务或主页限制，禁止重复触达');
       db.prepare("UPDATE tasks SET status='待执行',text=?,reason='人工核对未发送，待重新执行',lease_until=NULL,updated_at=? WHERE id=?").run(task.kind==='首信'?settings().firstMessage:task.text,now(),id);
-      updateLead(lead.id,'待触达',lead.score,lead.reason);
+      db.prepare('DELETE FROM task_outcomes WHERE task_id=?').run(id);
+      updateLead(lead.id,'待触达',lead.score,'人工确认未发送');
     }else if(decision==='已发送'){
       db.prepare("UPDATE tasks SET status='已完成',reason='人工核对已完成',updated_at=? WHERE id=?").run(now(),id);
-      if(task.kind==='关注'&&lead.status!=='人工接管'){
-        updateLead(lead.id,'待触达',lead.score,lead.reason);
-        if(settings().firstMessage)createTask(lead.id,'首信',settings().firstMessage);
+      workflow.outcome(id,'人工已确认');
+      if(!manual){
+        if(task.kind==='关注'){
+          const sent=db.prepare("SELECT 1 FROM tasks WHERE lead_id=? AND kind='首信' AND status='已完成'").get(lead.id);
+          if(!sent){
+            updateLead(lead.id,'待触达',lead.score,'人工确认关注');
+            if(!getKv('singleTask:'+id)&&settings().firstMessage)createTask(lead.id,'首信',settings().firstMessage);
+          }
+        }
+        if(task.kind==='首信')updateLead(lead.id,'已发首信',lead.score,'人工确认已发首信');
+        if(task.kind.startsWith('AI回复'))handoff(lead.id,'AI 回复由人工确认，后续人工接管');
       }
-      if(task.kind==='首信')updateLead(lead.id,'已发首信',lead.score,lead.reason);
-      if(task.kind.startsWith('AI回复'))handoff(lead.id,'AI 回复由人工确认，后续人工接管');
-    }else db.prepare("UPDATE tasks SET status='已取消',reason='人工取消',updated_at=? WHERE id=?").run(now(),id);
-    event('taskReview',`${task.kind} ${decision} ${id}`);return rowTask(id);
+    }else{
+      db.prepare("UPDATE tasks SET status='已取消',reason='人工取消',updated_at=? WHERE id=?").run(now(),id);
+      workflow.outcome(id,'已取消');
+      if(!manual&&(lead.status==='待人工核对'||lead.status===task.kind+'未核实'||lead.status===task.kind+'未执行'))handoff(lead.id,'人工取消未核实任务');
+    }
+    event('taskReview',task.kind+' '+decision+' '+id);return rowTask(id);
   };
   const addMessage = (input) => {
     const lead=rowLead(input.leadId); if (!lead) throw Error('线索不存在');
@@ -297,7 +316,12 @@ function createCore(directory) {
     catch(e) { if (/UNIQUE/.test(e.message)) return { created:false, message:null }; throw e; }
     event('message', `${lead.id} ${role}`); return { created:true, message:db.prepare('SELECT * FROM messages WHERE id=?').get(id) };
   };
-  const handoff = (leadId, reason) => { const lead=rowLead(leadId); if (!lead) return; db.prepare("UPDATE tasks SET status='已取消',reason='转人工',updated_at=? WHERE lead_id=? AND status='待执行'").run(now(),leadId); updateLead(leadId,'人工接管',lead.score,reason); event('handoff',`${lead.name || lead.profile_url}: ${reason}`); };
+  const handoff=(leadId,reason)=>{
+    const l=rowLead(leadId);if(!l)return;
+    db.prepare("UPDATE tasks SET status='已取消',reason='转人工',updated_at=? WHERE lead_id IN (SELECT id FROM leads WHERE account=? AND profile_url=?) AND status='待执行'").run(now(),l.account,l.profile_url);
+    updateLead(leadId,'人工接管',l.score,reason);
+    event('handoff',(l.name||l.profile_url)+' '+reason);
+  };
   const resetCollected = () => {
     if(db.prepare("SELECT 1 FROM tasks WHERE status='执行中' LIMIT 1").get())throw Error('有任务正在执行，请先停止插件并等待任务结束');
     const counts={leads:db.prepare('SELECT COUNT(*) n FROM leads').get().n,tasks:db.prepare('SELECT COUNT(*) n FROM tasks').get().n,messages:db.prepare('SELECT COUNT(*) n FROM messages').get().n};
@@ -307,12 +331,17 @@ function createCore(directory) {
     const check=new DatabaseSync(backup,{readOnly:true});try{if(check.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('重置前备份校验失败');}finally{check.close();}
     db.exec('BEGIN IMMEDIATE');
     try{
-      db.exec("DELETE FROM messages; DELETE FROM tasks; DELETE FROM leads; DELETE FROM events; DELETE FROM kv WHERE key LIKE 'commentTime:%' OR key LIKE 'commentScore:%' OR key LIKE 'leadType:%' OR key LIKE 'leadAi:%' OR key LIKE 'videoScan:%' OR key LIKE 'profileGate:%' OR key LIKE 'singleTask:%' OR key LIKE 'replyNotice:%' OR key IN ('singleOutreach','outreachPause');");
+      db.exec("DELETE FROM task_outcomes; DELETE FROM messages; DELETE FROM tasks; DELETE FROM leads; DELETE FROM events; DELETE FROM kv WHERE key LIKE 'reviewHold:%' OR key LIKE 'commentTime:%' OR key LIKE 'commentScore:%' OR key LIKE 'leadType:%' OR key LIKE 'leadAi:%' OR key LIKE 'videoScan:%' OR key LIKE 'profileGate:%' OR key LIKE 'singleTask:%' OR key LIKE 'replyNotice:%' OR key IN ('singleOutreach','outreachPause');");
       db.exec('COMMIT');
     }catch(error){db.exec('ROLLBACK');throw error;}
     return {ok:true,counts,backup};
   };
-  const state = (status='') => ({ settings:{...publicSettings(),outreachPaused:!!outreachPauseState(),outreachPause:outreachPauseState()}, leads:leads(status), tasks:tasks(), counts:{all:db.prepare('SELECT count(*) AS n FROM leads').get().n,analysis:db.prepare("SELECT count(*) AS n FROM leads WHERE status='待分析'").get().n,ready:db.prepare("SELECT count(*) AS n FROM leads WHERE status='待触达'").get().n,partners:db.prepare("SELECT count(*) AS n FROM leads WHERE status='合作候选'").get().n,handoff:db.prepare("SELECT count(*) AS n FROM leads WHERE status='人工接管'").get().n}, events:db.prepare('SELECT * FROM events ORDER BY created_at DESC LIMIT 80').all() });
-  return { startSingleTest,stopSingleTest,testSession, db, getKv, putKv, settings, publicSettings, saveSettings, setSecret, secret, ingest, rowLead, rowTask, leads, tasks, messages, updateLead, createTask, canSend, lease, checkTask, cancelQueuedReplies, activeReply, finishTask, reviewTask, autoCompleteExpiredReviews, addMessage, handoff, resetCollected, state, event, pauseOutreach, outreachPauseState, close:()=>db.close() };
+  const review=require('./review.cjs').createReview({db,workflow,getKv,putKv,settings,rowLead,updateLead,handoff,event,createTask});
+  const state=(status='',unverified=false)=>{
+    const pause=outreachPauseState(),list=tasks(unverified);
+    return {settings:{...publicSettings(),outreachPaused:!!pause,outreachPause:pause},leads:leads(status),tasks:list,counts:workflow.metrics(),
+      events:db.prepare('SELECT * FROM events ORDER BY created_at DESC LIMIT 80').all()};
+  };
+  return { handedOff,aiReplyCount,queueReviewed:review.queueReviewed,startSingleTest,stopSingleTest,testSession, db, getKv, putKv, settings, publicSettings, saveSettings, setSecret, secret, ingest, rowLead, rowTask, leads, tasks, messages, updateLead, createTask, canSend, lease, checkTask, cancelQueuedReplies, activeReply, finishTask, reviewTask, autoCompleteExpiredReviews, addMessage, handoff, resetCollected, state, event, pauseOutreach, outreachPauseState, close:()=>db.close() };
 }
 module.exports = { createCore, profile, clean, hash, defaults };

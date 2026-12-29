@@ -8,17 +8,43 @@ let restoringChat=false;
 const stopState=async()=>{const x=await chrome.storage.local.get(['stopped','stopEpoch']);return {stopped:x.stopped===true,epoch:Number(x.stopEpoch)||0};};
 async function ensureActive(epoch){const state=await stopState();if(state.stopped||state.epoch!==epoch){const error=Error('插件已手动停止');error.stopped=true;throw error;}}
 async function api(path,method='GET',data){const {token}=await chrome.storage.local.get('token');if(!token)throw Error('请先填写扩展令牌');const res=await fetch(BASE+path,{method,signal:AbortSignal.timeout(30000),headers:{Authorization:`Bearer ${token}`,...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined});const out=await res.json();if(!res.ok)throw Error(out.error||`HTTP ${res.status}`);return out;}
-chrome.runtime.onInstalled.addListener(()=>chrome.alarms.create('poll',{periodInMinutes:0.5}));
-chrome.runtime.onStartup.addListener(()=>chrome.alarms.create('poll',{periodInMinutes:0.5}));
+const currentVersion=()=>chrome.runtime.getManifest?.().version||'0.2.41';
+const watched=new Map();
+const chatKey=url=>String(url||'').split(/[?#]/)[0].replace(/\/$/,'');
+async function watchCounts(){
+  const values=await chrome.storage.local.get(null);
+  const sessions=Object.keys(values).filter(k=>k.startsWith('chat:')&&values[k]?.leadId);
+  const live=new Set();
+  for(const [tab,x] of watched){
+    if(Date.now()-x.time>90000)watched.delete(tab);
+    else live.add(x.url);
+  }
+  return {watches:live.size,unwatched:sessions.filter(k=>!live.has(k.slice(5))).length};
+}
+async function heartbeat(){
+  const x=await chrome.storage.local.get(['token','scanStatus','pollError','stopped','lastScanAt']);
+  if(!x.token)return;
+  const interrupted=!scanning&&/^(扫描停止|正在)/.test(x.scanStatus||'');
+  return api('/api/extension/heartbeat','POST',{version:currentVersion(),stopped:x.stopped===true,
+    scanning,busy:running||restoringChat,lastStart:x.lastScanAt||0,detail:x.scanStatus||'',
+    error:x.pollError||(interrupted?'上次采集中断，请核对插件提示':''),...await watchCounts()});
+}
+const ping=()=>heartbeat().catch(()=>{});
+function setupPoll(){chrome.alarms.create('poll',{periodInMinutes:0.5});void ping();}
+chrome.runtime.onInstalled.addListener(setupPoll);
+chrome.runtime.onStartup.addListener(setupPoll);
+if(chrome.alarms.get)chrome.alarms.get('poll').then(a=>{if(!a)setupPoll();}).catch(()=>{});
 chrome.alarms.onAlarm.addListener(async alarm=>{
-  if(alarm.name!=='poll'||scanning||running)return;
+  if(alarm.name!=='poll')return;
+  await ping();
+  if(scanning||running||restoringChat)return;
   const {pendingVideo}=await chrome.storage.local.get('pendingVideo');
   const result=await poll(undefined,!!pendingVideo);
-  if(result.error){await chrome.storage.local.set({pollError:result.error});return;}
-  if(result.paused){await chrome.storage.local.set({scanStatus:result.reason||'平台限制，陌生人首信已暂停'});return;}
+  if(result.error){await chrome.storage.local.set({pollError:result.error});await ping();return;}
+  if(result.paused){await chrome.storage.local.set({scanStatus:result.reason||'平台限制，发送已暂停'});return;}
   if(result.busy||result.stopped)return;
   await chrome.storage.local.remove('pollError');
-  if(result.idle)await autoScan().catch(error=>console.warn('定时扫描未完成',error.message));
+  if(result.idle)await autoScan().catch(async error=>{await chrome.storage.local.set({pollError:error.message});await ping();});
 });
 
 function idleStatus(settings,stored,now=Date.now()){
@@ -34,6 +60,13 @@ function idleStatus(settings,stored,now=Date.now()){
 }
 chrome.runtime.onMessage.addListener((message,sender,send)=>{
   (async()=>{
+    if(message.type==='watchCounts')return await watchCounts();
+    if(message.type==='watchActive'){
+      const url=chatKey(sender.url);
+      if(sender.tab?.id&&url===message.profileUrl&&!(await stopState()).stopped)
+        watched.set(sender.tab.id,{url,time:Date.now()});
+      return {};
+    }
     if(message.type==='runtimeStatus'){
       if((await stopState()).stopped)return {state:'paused',label:'已手动停止',detail:'点击插件面板中的“继续运行”恢复'};
       const {token}=await chrome.storage.local.get('token');
@@ -51,15 +84,15 @@ chrome.runtime.onMessage.addListener((message,sender,send)=>{
     }
     if(message.type==='stop'){
       const state=await stopState();await chrome.storage.local.set({stopped:true,stopEpoch:state.epoch+1,scanStatus:'已手动停止'});
-      return {stopped:true};
+      watched.clear();await ping();return {stopped:true};
     }
     if(message.type==='resume'){
       await chrome.storage.local.set({stopped:false,scanStatus:'已恢复运行'});
       chrome.alarms.create('poll',{periodInMinutes:0.5});
-      return {stopped:false};
+      await ping();return {stopped:false};
     }
     if(message.type==='videoCheck')return await api('/api/scan/check','POST',message.data);
-    if(message.type==='check')return await api('/api/extension/settings');
+    if(message.type==='check'){const s=await api('/api/extension/settings');await ping();return s;}
     if(message.type==='lead'){if((await stopState()).stopped)throw Error('插件已手动停止');return await api('/api/leads','POST',message.data);}
     if(message.type==='incoming'){if((await stopState()).stopped)throw Error('插件已手动停止');return await api('/api/extension/message','POST',message.data);}
     if(message.type==='preflight'){try{await ensureActive(message.epoch);}catch(e){return {ready:false,reason:e.message};}return await api('/api/extension/check','POST',{id:message.id});}
@@ -86,8 +119,7 @@ chrome.runtime.onMessage.addListener((message,sender,send)=>{
         const verify=()=>sendTab(tab.id,{type:'checkSession',task});
         if(!(await verify())?.ok)await openPrivate(tab.id,task,epoch);
         if(!(await verify())?.ok)throw Error('已打开客户主页，请选择与客户昵称一致的会话');
-        if(createdByExtension)await replaceManagedChatTab(tab);
-        else await closeManagedChatTabExcept(tab.id);
+        if(createdByExtension)await keepConversation(tab,task.profile_url);
         return {restored:true};
       }finally{restoringChat=false;}
     }
@@ -112,31 +144,36 @@ async function closeTemporaryTab(tab){
     if(!/No tab with id|Invalid tab ID/i.test(error.message))console.warn('临时标签回收失败',tab.id,error.message);
   }
 }
-async function closeManagedChatTabExcept(exceptId){
-  const {managedChatTab}=await chrome.storage.local.get('managedChatTab');
-  if(!managedChatTab?.id||managedChatTab.id===exceptId)return;
-  try{
-    const current=await chrome.tabs.get(managedChatTab.id);
-    if(current?.id!==exceptId)await closeTemporaryTab(current);
-  }catch(error){
-    if(!/No tab with id|Invalid tab ID/i.test(error.message))console.warn('聊天标签回收失败',managedChatTab.id,error.message);
-  }finally{
-    await chrome.storage.local.remove('managedChatTab');
+// Only tabs created in this browser session can be retired. Never close a user tab,
+// a reused tab ID, a page the user has navigated away from or an active draft.
+const trackedTabs=()=>chrome.storage.session||chrome.storage.local;
+const chatLimit=6;
+async function keepConversation(tab,expected=tab.url){
+  // tabs.create may return an empty URL until the navigation has committed.
+  const current=await chrome.tabs.get(tab.id).catch(()=>null);
+  if(!current||!expected||chatKey(current.url)!==chatKey(expected))return;
+  tab=current;
+  const storage=trackedTabs();
+  const {managedChats=[]}=await storage.get('managedChats');
+  const entries=[];
+  for(const x of managedChats){
+    if(x.id===tab.id)continue;
+    const page=await chrome.tabs.get(x.id).catch(()=>null);
+    if(page&&chatKey(page.url)===x.profileUrl&&page.windowId===x.windowId)entries.push(x);
   }
-}
-async function replaceManagedChatTab(tab){
-  if(!tab?.id)return;
-  await closeManagedChatTabExcept(tab.id);
-  await chrome.storage.local.set({managedChatTab:{id:tab.id,windowId:tab.windowId,profileUrl:tab.url?.split(/[?#]/)[0].replace(/\/$/,'')}});
-}
-/*
- * The managed record is written only for tabs created by the extension. A
- * manually opened tab may be reused for a reply, but it must not become a
- * tab that a later task is allowed to close.
- */
-async function closeManagedChatTabForCompletedTask(tab,createdByExtension){
-  if(createdByExtension)await replaceManagedChatTab(tab);
-  else await closeManagedChatTabExcept(tab?.id);
+  entries.push({id:tab.id,windowId:tab.windowId,profileUrl:chatKey(tab.url)});
+  for(const entry of [...entries]){
+    if(entries.length<=chatLimit||entry.id===tab.id)break;
+    const page=await chrome.tabs.get(entry.id).catch(()=>null);
+    if(!page||page.active||page.pinned||page.audible||chatKey(page.url)!==entry.profileUrl)continue;
+    const ok=await sendTab(entry.id,{type:'canReleaseChat',profileUrl:entry.profileUrl}).catch(()=>null);
+    if(!ok?.safe)continue;
+    const latest=await chrome.tabs.get(entry.id).catch(()=>null);
+    if(!latest||latest.active||latest.pinned||latest.audible||latest.windowId!==entry.windowId||chatKey(latest.url)!==entry.profileUrl)continue;
+    await closeTemporaryTab(latest);
+    entries.splice(entries.indexOf(entry),1);
+  }
+  await storage.set({managedChats:entries});
 }
 async function debuggerClick(tabId,point){await chrome.debugger.sendCommand({tabId},'Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x,y:point.y});await chrome.debugger.sendCommand({tabId},'Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});await chrome.debugger.sendCommand({tabId},'Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});}
 async function focusMessageTab(tabId,epoch){
@@ -148,20 +185,21 @@ async function focusMessageTab(tabId,epoch){
 }
 async function openPrivate(tabId,task,epoch){
   await focusMessageTab(tabId,epoch);
-  const entry=await sendTab(tabId,{type:'privateEntry',task});if(!entry?.ok)throw Error(entry?.error||'私信入口不可用');
+  const entry=await sendTab(tabId,{type:'privateEntry',task});if(!entry?.ok)throw Object.assign(Error(entry?.error||'私信入口不可用'),{code:entry?.code});
   await ensureActive(epoch);await chrome.debugger.attach({tabId},'1.3');
   try{await debuggerClick(tabId,entry.point);}finally{await chrome.debugger.detach({tabId}).catch(()=>{});}
   let selected=false,lastError='消息面板尚未加载';
   for(let i=0;i<30;i++){
     await new Promise(r=>setTimeout(r,500));await ensureActive(epoch);
     const next=await sendTab(tabId,{type:'conversationEntry',task});
+    if(next?.code)throw Object.assign(Error(next.error),{code:next.code});
     if(next?.ready)return;
     lastError=next?.error||'已选中客户，但聊天输入框尚未出现';
     if(next?.ok&&next.point&&!selected){await chrome.debugger.attach({tabId},'1.3');try{await ensureActive(epoch);await debuggerClick(tabId,next.point);selected=true;}finally{await chrome.debugger.detach({tabId}).catch(()=>{});}}
   }
   throw Error('打开私信未完成：'+lastError);
 }
-async function sendText(tabId,text,prepared,epoch){
+async function sendText(tabId,text,prepared,epoch,task){
   await chrome.debugger.attach({tabId},'1.3');
   let attempted=false,draftTouched=false;
   try{
@@ -172,6 +210,9 @@ async function sendText(tabId,text,prepared,epoch){
     const send=await sendTab(tabId,{type:'sendPoint'});if(!send?.ok)throw Error(send?.error||'未识别发送按钮');
     await ensureActive(epoch);
     const finalCheck=await api('/api/extension/check','POST',{id:prepared.taskId});if(!finalCheck.ready)throw Error(finalCheck.reason||'任务已停止，未点击发送');
+    await ensureActive(epoch);
+    const identity=await sendTab(tabId,{type:'verifyRecipient',task});
+    if(!identity?.ok)throw Object.assign(Error(identity?.error||'无法确认会话，未发送'),{code:identity?.code});
     await ensureActive(epoch);
     attempted=true;if(send.keyboard){await chrome.debugger.sendCommand({tabId},'Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});await chrome.debugger.sendCommand({tabId},'Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});}else await debuggerClick(tabId,send.point);
   }catch(error){error.attempted=attempted;error.draftTouched=draftTouched;throw error;
@@ -207,34 +248,34 @@ async function execute(task,epoch){
     }
     const preflight=await api('/api/extension/check','POST',{id:task.id});if(!preflight.ready)throw Error(preflight.reason||'任务已停止');
     await ensureActive(epoch);
-    if(task.kind==='关注'){const result=await sendTab(tab.id,{type:'follow',task,epoch});if(!result?.ok){attempted=!!result?.attempted;await ensureActive(epoch);throw Error(result?.error||'关注未确认');}return {status:'已完成'};}
+    if(task.kind==='关注'){attempted=true;const result=await sendTab(tab.id,{type:'follow',task,epoch});if(!result?.ok){attempted=!!result?.attempted;await ensureActive(epoch);throw Error(result?.error||'关注未确认');}return {status:'已完成'};}
     await openPrivate(tab.id,task,epoch);
     const prepared=await sendTab(tab.id,{type:'prepare',task,opened:true});if(!prepared?.ok){const error=Error(prepared?.error||'私信入口未确认');error.code=prepared?.code;throw error;}
     await ensureActive(epoch);
-    try{await sendText(tab.id,task.text,{...prepared,taskId:task.id},epoch);attempted=true;}catch(error){attempted=!!error.attempted;throw error;}
+    try{await sendText(tab.id,task.text,{...prepared,taskId:task.id},epoch,task);attempted=true;}catch(error){attempted=!!error.attempted;throw error;}
     const result=await sendTab(tab.id,{type:'verifySent',task,text:task.text,before:prepared.before});
     if(!result?.ok){const error=Error(result?.error||'发送结果未确认');error.code=result?.code;throw error;}
     const prior=await lookupSession(tab.id,task.profile_url);
     const session={leadId:task.lead_id,profileUrl:task.profile_url,name:task.name,account:task.account,
       baseline:task.kind==='首信'?prepared.baseline:(prior?.baseline||prepared.baseline||[])};
     await chrome.storage.local.set({['chat:'+task.profile_url]:session});
-    await closeManagedChatTabForCompletedTask(tab,createdByExtension);
+    if(createdByExtension)await keepConversation(tab,task.profile_url);
     keepTab=true;
     return {status:'已完成',platformId:result.platformId||task.id};
   }catch(e){
-    if(e.code==='DAILY_LIMIT'||e.code==='RATE_LIMIT')return {status:'待执行',code:e.code,reason:e.message};
+    if(e.code==='DAILY_LIMIT'||e.code==='RATE_LIMIT')return {status:attempted?'待核对':'待执行',attempted,code:e.code,reason:e.message};
     if(e.code==='OUTSIDE_SICHUAN'||e.code==='PROFILE_IP_UNKNOWN')return {status:'已取消',code:e.code,reason:e.message};
-    if(attempted)return {status:'待核对',reason:e.message};
+    if(attempted)return {status:'待核对',attempted:true,reason:e.message};
     if(e.stopped&&e.draftTouched)return {status:'失败',reason:'已手动停止；输入框可能留有草稿，请清理后人工确认未发送'};
     if(e.stopped)return {status:'待执行',reason:'插件已手动停止，尚未操作'};
-    return {status:'失败',reason:e.message};
+    return {status:'失败',attempted:false,reason:e.message};
   }finally{
     if(tab&&!keepTab&&!reused)await closeTemporaryTab(tab);
   }
 }
 async function poll(video,repliesOnly=false){
   if(running||restoringChat||(scanning&&!video&&!repliesOnly))return {busy:true};running=true;
-  try{const state=await stopState();if(state.stopped)return {stopped:true};const settings=await api('/api/extension/settings');await ensureActive(state.epoch);if(settings.outreachPaused)return {paused:true,reason:`${settings.outreachPaused.reason}，预计明天恢复`};const lease=await api('/api/extension/lease','POST',{account:settings.account,...(video?{video}:{}),...(repliesOnly?{repliesOnly:true}:{})});if(!lease.task)return {idle:true};const result=await execute(lease.task,state.epoch);await api('/api/extension/complete','POST',{id:lease.task.id,...result});return result;}
+  try{const state=await stopState();if(state.stopped)return {stopped:true};const settings=await api('/api/extension/settings');await ensureActive(state.epoch);if(settings.outreachPaused)return {paused:true,reason:`${settings.outreachPaused.reason}，预计明天恢复`};if(settings.version&&settings.version!==currentVersion())throw Error('插件与工作台版本不匹配，请重新加载插件');const lease=await api('/api/extension/lease','POST',{version:currentVersion(),account:settings.account,...(video?{video}:{}),...(repliesOnly?{repliesOnly:true}:{})});if(!lease.task)return {idle:true};const result=await execute(lease.task,state.epoch);await api('/api/extension/complete','POST',{id:lease.task.id,...result});return result;}
   catch(e){return {error:e.message};}
   finally{running=false;activeTaskKind='';}
 }
@@ -249,13 +290,16 @@ async function runScan(){
     const summary=`已检查 ${result.videos} 个视频（重点账号/指定视频 ${result.seedVideos}，搜索关键词 ${result.keywordVideos}；确认到底 ${result.videos-result.partial} 个，部分采集 ${result.partial} 个），识别 ${result.found} 条评论，新增 ${result.created} 条。跳过 ${result.skipped} 个近期已查视频；超期 ${result.expired} 个；不相关 ${result.irrelevant} 个；日期待核实 ${result.unknown} 个；页面失败 ${result.failed} 个。`;
     await chrome.storage.local.set({scanStatus:summary});return result;
   }catch(e){await chrome.storage.local.set({scanStatus:`扫描停止：${e.message}`});throw e;}
-  finally{scanning=false;}
+  finally{scanning=false;await ping();}
 }
 async function autoScan(){
   if(scanning||running||(await stopState()).stopped)return;
   const s=await api('/api/extension/settings');if(!s.autoScan)return;
   const {lastScanAt}=await chrome.storage.local.get('lastScanAt');
-  if(Date.now()-(lastScanAt||0)>=(s.scanHours||24)*3600000)await runScan();
+  if(Date.now()-(lastScanAt||0)>=(s.scanHours||24)*3600000){
+    if(s.canSend===false&&s.autoOutreach&&(await chrome.storage.local.get('pendingVideo')).pendingVideo)return;
+    await runScan();
+  }
 }
 async function scanWait(ms,epoch){for(let n=0;n<ms;n+=500){await ensureActive(epoch);await new Promise(r=>setTimeout(r,Math.min(500,ms-n)));}}
 async function finishVideo(checkpoint,id,settings,epoch){
@@ -273,14 +317,17 @@ async function finishVideo(checkpoint,id,settings,epoch){
   if(pending){const error=Error(`本条视频仍有 ${pending} 条评论未分析，已暂停扫描，请检查后台 AI 错误`);error.stopScan=true;throw error;}
   for(let i=0;progress.autoOutreach&&i<900;i++){
     progress=await api('/api/scan/video-progress','POST',{url:c.url,since});
+    if(progress.outreachPending&&progress.canSend===false){
+      const error=Error('当前不在发送时段，已保留本条视频进度，发送时段内继续');error.stopScan=true;throw error;
+    }
     if(progress.outreachReviewPending && progress.outreachPending===progress.outreachReviewPending){
       const deadline=Date.parse(progress.outreachReviewOldestAt)+300000;
       const remaining=Math.max(0,deadline-Date.now());
-      await chrome.storage.local.set({scanStatus:`有 ${progress.outreachReviewPending} 个任务待自动确认，最近一个还剩 ${Math.ceil(remaining/1000)} 秒`});
+      await chrome.storage.local.set({scanStatus:`有 ${progress.outreachReviewPending} 个任务等待核对，最近一个还剩 ${Math.ceil(remaining/1000)} 秒`});
       await scanWait(Math.max(100,Math.min(2000,remaining)),epoch);
       continue;
     }
-    if(progress.outreachProblems){const error=Error('请更新并重启工作台后台以启用五分钟自动确认');error.stopScan=true;throw error;}
+    if(progress.outreachProblems){const error=Error('请核对后台任务状态');error.stopScan=true;throw error;}
     if(!progress.outreachPending)break;
     if(!progress.autoOutreach){const error=Error('自动触达已关闭，本条视频仍有未完成的关注或首信任务；已暂停扫描');error.stopScan=true;throw error;}
     await chrome.storage.local.set({scanStatus:`正在处理本条视频的关注和首信：${progress.outreachPending} 个任务待完成；完成后再打开下一条`});
@@ -293,7 +340,7 @@ async function finishVideo(checkpoint,id,settings,epoch){
   await chrome.storage.local.set({scanStatus:progress.outreachTotal?`本条视频的关注和首信任务已处理：完成 ${progress.outreachDone} 个`: '本条评论已分析，没有生成自动触达任务'});
   await ensureActive(epoch);
   const sent=progress.firstMessagesDone||0;
-  await api('/api/scan/report','POST',{...checkpoint.report,visitId:since,firstMessagesDone:sent,workflow:'处理完成'});
+  await api('/api/scan/report','POST',{...checkpoint.report,visitId:since,firstMessagesDone:sent,firstMessagesUnknown:progress.firstMessagesUnknown||0,resultVersion:41,workflow:'处理完成'});
   await chrome.storage.local.set({pendingVideo:null});
 }
 async function scanKeywords(epoch){
@@ -344,7 +391,7 @@ async function scanKeywords(epoch){
         const since=new Date().toISOString();
         const r=await sendTab(id,{type:'captureDeep',source:c.source,recheck:c.recheck===true});await ensureActive(epoch);if(!r||r.error||!Number.isInteger(r.found))throw Error(r?.error||'评论采集未收到完整回执');
         stats.videos++;stats[group===keywordVideos?'keywordVideos':'seedVideos']++;stats.found+=r.found||0;stats.created+=r.created||0;if(r.complete!==true)stats.partial++;
-        const checkpoint={meta,since,report:{...c,...meta,status:r.complete===true?'已采集':'部分采集',found:r.found,created:r.created,reason:r.reason}};
+        const checkpoint={meta,since,report:{...c,...meta,status:r.complete===true?'已采集':'部分采集',found:r.found,created:r.created,reason:r.reason,rounds:r.rounds,expanded:r.expanded,switched:r.switched,skipped:r.skipped}};
         await chrome.storage.local.set({pendingVideo:checkpoint});
         await finishVideo(checkpoint,id,settings,epoch);
       }catch(e){if(processing||e.stopped||e.stopScan||/验证|操作限制|操作频繁/.test(e.message))throw e;stats.failed++;await api('/api/scan/report','POST',{...c,status:'失败',reason:e.message});}
@@ -385,6 +432,7 @@ async function lookupSession(tabId,url){
   return session;
 }
 chrome.tabs.onRemoved.addListener(async id=>{
+  watched.delete(id);
   const {managedChatTab}=await chrome.storage.local.get('managedChatTab');
   if(managedChatTab?.id===id)await chrome.storage.local.remove('managedChatTab');
   const {sessions}=await chrome.storage.local.get('sessions');

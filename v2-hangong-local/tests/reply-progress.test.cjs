@@ -8,8 +8,17 @@ test('3轮提醒一次且继续，15轮停止；重启仍保留提醒记录',asy
  const lead=core.ingest({commentTime:new Date().toISOString(),videoTime:new Date().toISOString(),profileUrl:'https://www.douyin.com/user/reply15',ip:'四川',comment:'测试'}).lead;
  const notices=[];const notify=async(id,reason,options)=>{notices.push({reason,...options});if(options.handoff)core.handoff(id,reason);};
  let calls=0;global.fetch=async()=>{calls++;return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:JSON.stringify({handoff:false,reply:'请说具体情况',reason:'了解需求'})}}]})};};
+ const first=core.createTask(lead.id,'首信','初次问候');
+ core.db.prepare("UPDATE tasks SET status='执行中' WHERE id=?").run(first.id);
+ core.finishTask(first.id,'已完成');
+ core.addMessage({leadId:lead.id,role:'assistant',text:'初次问候',platformId:'greeting'});
+ assert.equal(core.aiReplyCount(lead.id),0);
  for(let i=1;i<=15;i++){
   assert.equal((await planReply(core,lead.id)).handoff,false);
+  const task=core.createTask(lead.id,'AI回复'+i,'回复'+i);
+  core.db.prepare("UPDATE tasks SET status='执行中' WHERE id=?").run(task.id);
+  core.finishTask(task.id,'已完成');
+  assert.equal(core.aiReplyCount(lead.id),i);
   core.addMessage({leadId:lead.id,role:'assistant',text:'回复'+i,platformId:'reply-'+i});
   await afterReply(core,lead.id,notify);await afterReply(core,lead.id,notify);
   if(i===2)assert.equal(notices.length,0);
