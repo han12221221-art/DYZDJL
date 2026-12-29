@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "韩工工程获客助手 · 本地版",
+  "version": "0.2.40",
+  "description": "采集当前可见评论，与本地工作台协作执行关注和私信任务。",
+  "permissions": [
+    "storage",
+    "tabs",
+    "alarms",
+    "debugger"
+  ],
+  "host_permissions": [
+    "https://*.douyin.com/*",
+    "http://127.0.0.1:4319/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.douyin.com/*"
+      ],
+      "js": [
+        "comment-metrics.js",
+        "content.js",
+        "badge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
