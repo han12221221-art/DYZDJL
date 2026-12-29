@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 280" width="1140" height="280" role="img" aria-label="工程获客与客户跟进">
+<title>工程获客与客户跟进</title>
+<desc>从一条抖音评论，到一次跟进</desc>
+<defs>
+<linearGradient id="base" x1="0" x2="1" y1="0" y2=".4">
+<stop stop-color="#112938"/>
+<stop offset="1" stop-color="#244a5c"/>
+</linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+<path d="M0 32V0H32" stroke="#ffbc70" fill="none" stroke-opacity=".15"/>
+</pattern>
+<clipPath id="edge">
+<rect width="1140" height="280" rx="16"/>
+</clipPath>
+</defs>
+<g clip-path="url(#edge)" stroke-linecap="round" stroke-linejoin="round">
+<rect x="0" y="0" width="1140" height="280" fill="url(#base)" rx="0" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="0" y="0" width="1140" height="280" fill="url(#grid)" rx="0" stroke="none" stroke-width="1" opacity="1"/>
+<path d="M32 26h12m-6 -6v12" fill="none" stroke="#ffbc70" stroke-width="1.7" opacity="0.7" />
+<path d="M1102 26h12m-6 -6v12" fill="none" stroke="#ffbc70" stroke-width="1.7" opacity="0.7" />
+<path d="M32 252h12m-6 -6v12" fill="none" stroke="#ffbc70" stroke-width="1.7" opacity="0.7" />
+<path d="M1102 252h12m-6 -6v12" fill="none" stroke="#ffbc70" stroke-width="1.7" opacity="0.7" />
+<rect x="62" y="58" width="37" height="5" fill="#ffbc70" rx="2.5" stroke="none" stroke-width="1" opacity="1"/>
+<text x="116" y="67" font-family="Consolas,DejaVu Sans Mono,monospace" font-size="21" fill="#ffbc70" font-weight="700" letter-spacing="2" xml:space="preserve">DYZDJL    /    NODE.JS</text>
+<text x="57" y="159" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="59" fill="#fafbff" font-weight="700" letter-spacing="1.2" xml:space="preserve">工程获客与客户跟进</text>
+<text x="62" y="222" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="29" fill="#e2ebef" font-weight="400" letter-spacing="1" xml:space="preserve">从一条抖音评论，到一次跟进</text>
+<path d="M660 142h435M758 51v183M1005 35v225" fill="none" stroke="#ffbc70" stroke-width="1" opacity="0.35" stroke-dasharray="6 5"/>
+<rect x="692" y="64" width="169" height="100" fill="#112938" rx="15" stroke="#70e5d3" stroke-width="3" opacity="1"/>
+<polygon points="718,162 718,188 748,162" fill="#112938" opacity="1" stroke="#70e5d3" stroke-width="3"/>
+<path d="M716 163h37" fill="none" stroke="#112938" stroke-width="5" opacity="1" />
+<circle cx="721" cy="94" r="9" fill="#70e5d3" stroke="none" stroke-width="1"/>
+<path d="M744 94h88M715 121h116M715 140h69" fill="none" stroke="#70e5d3" stroke-width="5" opacity="1" />
+<path d="M797 165v35q0 15 15 15h112q15 0 15 -16" fill="none" stroke="#70e5d3" stroke-width="3.5" opacity="1" stroke-dasharray="6 8"/>
+<rect x="922" y="49" width="153" height="176" fill="#112938" rx="12" stroke="#ffbc70" stroke-width="3" opacity="1"/>
+<rect x="959" y="39" width="79" height="22" fill="#ffbc70" rx="7" stroke="none" stroke-width="1" opacity="1"/>
+<rect x="943" y="86" width="22" height="22" fill="#ffbc70" rx="5" stroke="#ffbc70" stroke-width="2.3" opacity="1"/>
+<path d="M947 96l6 6 10 -12" fill="none" stroke="#112938" stroke-width="3.5" opacity="1" />
+<path d="M981 92h68M981 104h42" fill="none" stroke="#ffbc70" stroke-width="4" opacity="1" />
+<rect x="943" y="131" width="22" height="22" fill="#ffbc70" rx="5" stroke="#ffbc70" stroke-width="2.3" opacity="1"/>
+<path d="M947 141l6 6 10 -12" fill="none" stroke="#112938" stroke-width="3.5" opacity="1" />
+<path d="M981 137h68M981 149h42" fill="none" stroke="#ffbc70" stroke-width="4" opacity="1" />
+<rect x="943" y="176" width="22" height="22" fill="#244a5c" rx="5" stroke="#ffbc70" stroke-width="2.3" opacity="1"/>
+<path d="M981 182h68M981 194h42" fill="none" stroke="#ffbc70" stroke-width="4" opacity="0.6" />
+<circle cx="878" cy="213" r="30" fill="#112938" stroke="#ffbc70" stroke-width="3"/>
+<path d="M863 213h29m-12 -12 12 12 -12 12" fill="none" stroke="#ffbc70" stroke-width="3.5" opacity="1" />
+</g>
+</svg>
